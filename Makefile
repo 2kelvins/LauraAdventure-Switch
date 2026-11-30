@@ -13,7 +13,9 @@ CXX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-g++
 
 ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
-CXXFLAGS := -O2 -g -Wall -std=gnu++17 \
+GAME_VERSION := $(strip $(shell cat VERSION))
+
+CXXFLAGS := -DLAURA_VERSION='"$(GAME_VERSION)"' -O2 -g -Wall -std=gnu++17 \
              -fno-rtti -fno-exceptions $(ARCH) \
              -I$(PORTLIBS)/include \
              -I$(PORTLIBS)/include/SDL2 \
@@ -42,7 +44,7 @@ source/terrain_assets_generated.h: Laura_Adventure_Texturas_Fase1_V1.zip tools/g
 source/water_assets_generated.h: Laura_Adventure_Agua_Leve.zip tools/generate_water_assets.py
 	python3 tools/generate_water_assets.py
 
-main.o: source/main.cpp source/level2.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/water_assets_generated.h
+main.o: source/main.cpp VERSION source/level2.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/water_assets_generated.h
 	$(CXX) $(CXXFLAGS) -c source/main.cpp -o $@
 
 $(TARGET).elf: main.o
