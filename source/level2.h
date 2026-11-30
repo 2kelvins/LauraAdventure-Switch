@@ -315,12 +315,15 @@ struct Level2 {
    l2box(r,bx-6,by-18,117,24,168,102,83,0,0);
    for(int k=0;k<3;k++)l2box(r,bx+22+(k%2)*44,by+33+k*60,27,37,110,176,187,0,0);
   }
+  // Extend only the visible ground beyond the level for the departure shot.
+  const float beyondVillage=std::max(0.f,cx+SW-L2_W);
+  auto groundWidth=[&](const Rect& p){return p.w+(&p==&ground.back()?beyondVillage:0.f);};
   // Solo da vila e margens do rio.
   for(const auto&p:ground){
-   l2box(r,p.x,p.y,p.w,340,116,86,61,cx,cy);
-   l2box(r,p.x,p.y,p.w,15,87,162,77,cx,cy);
-   l2box(r,p.x,p.y-8,p.w,11,123,207,93,cx,cy);
-   for(int i=0;i<int(p.w)/46;i++)l2box(r,p.x+i*46+9,p.y+42+(i%3)*31,14,9,91,65,52,cx,cy);
+   l2box(r,p.x,p.y,groundWidth(p),340,116,86,61,cx,cy);
+   l2box(r,p.x,p.y,groundWidth(p),15,87,162,77,cx,cy);
+   l2box(r,p.x,p.y-8,groundWidth(p),11,123,207,93,cx,cy);
+   for(int i=0;i<int(groundWidth(p))/46;i++)l2box(r,p.x+i*46+9,p.y+42+(i%3)*31,14,9,91,65,52,cx,cy);
   }
   // Fosso verdadeiro escuro; a abertura permanece vazia, sem agua azul.
   l2box(r,pitLeft,L2_GROUND,pitRight-pitLeft,360,30,20,19,cx,cy);
@@ -352,8 +355,8 @@ struct Level2 {
   l2box(r,1471,1330,36,9,78,88,95,cx,cy);
   // Redraw the ground border in front of all masonry to keep a clean edge.
   for(const auto&p:ground){
-   l2box(r,p.x,p.y-8,p.w,11,123,207,93,cx,cy);
-   l2box(r,p.x,p.y+3,p.w,7,87,162,77,cx,cy);
+   l2box(r,p.x,p.y-8,groundWidth(p),11,123,207,93,cx,cy);
+   l2box(r,p.x,p.y+3,groundWidth(p),7,87,162,77,cx,cy);
   }
   // Nuvenzinhas brancas do percurso, sem plataformas artificiais no cenario.
   for(const auto&cl:clouds)l2cloud(r,cl.r,cx,cy,cl.moving);

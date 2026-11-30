@@ -81,12 +81,13 @@ struct Level3 {
     }
    }
   }
+  const float parkedX=L2_W-184;
+  constexpr int carWidth=182;
   int carGround=roadY;
   float clinicCamY=0;
   if(clinic) {
-   cam=int(L2_W-SW);
-   float initialY=village.finished?village.camY:landing.y-510;
-   clinicCamY=initialY+(L2_GROUND-630-initialY)*jumpTime;
+   cam=int(parkedX+(carWidth-SW)*.5f);
+   clinicCamY=L2_GROUND-630;
    village.drawScenery(r,mom,cam,clinicCamY,village.clock+clock,0);
    carGround=int(L2_GROUND-clinicCamY);
   } else {
@@ -140,8 +141,8 @@ struct Level3 {
   int frame=grounded?(moving?1+int(stride)%6:0):(speedY<0?8:10);
   if(clinic) {
    float t=jumpTime;
-   const float parkedX=L2_W-184;
-   carX=parkedX+240*fraction((clock-depart)/(cut-depart));
+   float leave=fraction((clock-depart)/(cut-depart));
+   carX=parkedX+(cam+SW+32-parkedX)*leave*leave;
    spriteX=launchX+(parkedX+72-launchX)*t;
    spriteFeet=launchFeet+(L2_GROUND-48-launchFeet)*t-4*134*t*(1-t)-clinicCamY;
    visible=clock<depart;
