@@ -136,6 +136,7 @@ static const char* glyph(char c){switch(c){
  case 'U':return "10001100011000110001100011000101110";case 'V':return "10001100011000110001100010101000100";
  case 'X':return "10001100010101000100010101000110001";case 'Y':return "10001100010101000100001000010000100";
  case 'Z':return "11111000010001000100010001000011111";case '-':return "00000000000000011111000000000000000";
+ case '3':return "11110000010000101110000010000111110";case '9':return "01110100011000101111000010000101110";
  case '1':return "00100011000010000100001000010001110";case '0':return "01110100011001110101110011000101110";
  case ' ':return "00000000000000000000000000000000000";default:return "00000000000000000000000000000000000";
  }}
@@ -259,6 +260,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
  if(!collected)rabbit(r,780,240,int(cam));
 }
 #include "level2.h"
+#include "level3.h"
 // Pause menu shared by both stages; warm colors echo the title screen.
 static SDL_Texture* pauseTextures[12]{};
 static void initPauseTextures(SDL_Renderer* r){
@@ -302,6 +304,7 @@ static void pauseMenu(SDL_Renderer* r,int selection,bool bgmEnabled){
   label(r,name,650-width/2,y+21,scale,selection==i?77:255,selection==i?49:245,selection==i?94:233,0);
  }
  // Compact hints, safely within the panel.
+ label(r,"X - TESTAR FASE 3",538,624,2,255,246,225,0);
  label(r,"D-PAD: MOVER",428,598,2,255,246,225,0);
  label(r,"A: OK",604,598,2,255,246,225,0);
  label(r,"B/+: VOLTAR",703,598,2,255,246,225,0);
@@ -336,13 +339,13 @@ static void completeMenu(SDL_Renderer*r,int stage,int choice){
  completeSprite(r,0,421,61,438,123);
  completeSprite(r,1,368,180,544,95);
  completeSprite(r,12,389,277,503,49);
- const char* msg=stage==1?"LAURA CHEGOU A ESCOLA":"LAURA ENCONTROU A MAMAE";
+ const char* msg=stage==1?"LAURA CHEGOU A ESCOLA":stage==2?"LAURA ENCONTROU A MAMAE":"LAURA CHEGOU A PRAIA";
  int scale=3;int width=int(std::strlen(msg))*6*scale;
  label(r,msg,640-width/2,291,scale,75,34,119,0);
  for(int i=0;i<2;i++){
   int y=357+i*87;
   completeSprite(r,(i==0?(choice==0?2:3):(choice==1?4:5)),403,y,474,81);
-  const char* txt=i==0?"REINICIAR":"PROXIMO NIVEL";
+  const char* txt=i==0?"REINICIAR":stage==3?"MENU PRINCIPAL":"PROXIMO NIVEL";
   int tw=int(std::strlen(txt))*6*3;
   label(r,txt,660-tw/2,y+26,3,choice==i?75:255,choice==i?35:250,choice==i?90:245,0);
  }
@@ -353,7 +356,7 @@ static void completeMenu(SDL_Renderer*r,int stage,int choice){
 
 int main(int,char**){
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER)!=0)return 1;
- SDL_Window* win=SDL_CreateWindow("Laura Adventure " LAURA_VERSION " - Fase 2",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,SW,SH,SDL_WINDOW_SHOWN);
+ SDL_Window* win=SDL_CreateWindow("Laura Adventure " LAURA_VERSION,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,SW,SH,SDL_WINDOW_SHOWN);
  if(!win){SDL_Quit();return 2;}
  SDL_Renderer* r=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
  if(!r)r=SDL_CreateRenderer(win,-1,SDL_RENDERER_SOFTWARE);
@@ -388,7 +391,9 @@ int main(int,char**){
  const MamaeFrame* momFrames[]={&mamae_esperando_001,&mamae_esperando_002,&mamae_interacao_001,&mamae_interacao_002,&mamae_balao_exclamacao,&mamae_balao_coracao};
  SDL_Texture* mom[6]{};for(int i=0;i<6;i++)mom[i]=loadMamae(*momFrames[i]);
  Level2 level2;
- bool stage2=false;
+ Level3 level3;
+ enum class Stage { Village, Clouds, Beach };
+ Stage stage=Stage::Village;
  SDL_Texture* titleTexture=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGB565,SDL_TEXTUREACCESS_STATIC,title_art_width,title_art_height);
  if(titleTexture){
   SDL_UpdateTexture(titleTexture,nullptr,title_art_rgb565,title_art_width*int(sizeof(uint16_t)));
@@ -438,11 +443,20 @@ int main(int,char**){
  auto reset=[&](){x=530;y=GROUND-35;vy=0;grounded=true;collected=false;finished=false;cam=0;landTimer=hurtTimer=jumpElapsed=dropTimer=0;menuChoice=0;worldTime=0;setMusic(1,true);};
  auto goTitle=[&](){
   // Reset both stages and clear any queued voice/jingle before restoring the title BGM.
-  reset();level2.reset();stage2=false;titleScreen=true;paused=false;pauseChoice=0;titleTime=0;fade=0;fadeState=0;
+  reset();level2.reset();stage=Stage::Village;titleScreen=true;paused=false;pauseChoice=0;titleTime=0;fade=0;fadeState=0;
   if(audio){SDL_LockAudioDevice(audio);
    for(auto&v:mix.voices)v=Voice{};
    mix.musicTrack=0;mix.musicPos=0;mix.musicPlaying=bgmEnabled;
    SDL_UnlockAudioDevice(audio);}
+ };
+ auto startBeach=[&](){
+  level3=Level3{};stage=Stage::Beach;titleScreen=false;paused=false;menuChoice=pauseChoice=0;
+  setMusic(1,true);
+ };
+ auto musicTrack=[&](){return stage==Stage::Clouds?2:1;};
+ auto stageFinished=[&](){
+  if(stage==Stage::Beach)return level3.finished;
+  return stage==Stage::Clouds?level2.finished:finished;
  };
  while(appletMainLoop()&&running){
   Uint64 now=SDL_GetPerformanceCounter();float dt=std::min(float((now-prev)/freq),0.033f);prev=now;
@@ -454,8 +468,8 @@ int main(int,char**){
   if(titleScreen){
    titleTime+=dt;
    if(down&(HidNpadButton_A|HidNpadButton_B|HidNpadButton_Plus|HidNpadButton_X)){
-    titleScreen=false;stage2=(down&HidNpadButton_X)!=0;
-    reset();if(stage2){level2.reset();menuChoice=0;setMusic(2,true);}
+    if(down&HidNpadButton_X)startBeach();
+    else{titleScreen=false;stage=Stage::Village;reset();}
     down=0; // Nao reutilizar Start como comando no mesmo quadro.
    }
    // Arte original enviada pelo usuario: exibida integralmente.
@@ -467,38 +481,57 @@ int main(int,char**){
   // + opens/closes pause. While paused, D-pad selects, A confirms and B resumes.
   if(down&HidNpadButton_Plus){
    paused=!paused;pauseChoice=0;
-   setMusic(stage2?2:1,false,!paused && (stage2?!level2.finished:!finished));
+   setMusic(musicTrack(),false,!paused && !stageFinished());
    down=0; // Do not let the same button also act on the game/menu.
   }
+  if(paused && (down&HidNpadButton_X)){startBeach();down=0;}
   if(paused){
    if(down&HidNpadButton_Up)pauseChoice=(pauseChoice+3)%4;
    if(down&HidNpadButton_Down)pauseChoice=(pauseChoice+1)%4;
-   if(down&HidNpadButton_B){paused=false;setMusic(stage2?2:1,false,stage2?!level2.finished:!finished);down=0;}
+   if(down&HidNpadButton_B){paused=false;setMusic(musicTrack(),false,!stageFinished());down=0;}
    else if(down&HidNpadButton_A){
     if(pauseChoice==3){goTitle();continue;}
     if(pauseChoice==2){
      bgmEnabled=!bgmEnabled;
-     setMusic(stage2?2:1,false,false);
+     setMusic(musicTrack(),false,false);
      down=0;
     }else if(pauseChoice==1){
-     if(stage2)level2.reset();
+     if(stage==Stage::Beach)startBeach();
+     else if(stage==Stage::Clouds)level2.reset();
      else reset();
      paused=false;pauseChoice=0;
-     setMusic(stage2?2:1,true,true);down=0;
+     setMusic(musicTrack(),true,true);down=0;
     }else{
-     paused=false;setMusic(stage2?2:1,false,stage2?!level2.finished:!finished);down=0;
+     paused=false;setMusic(musicTrack(),false,!stageFinished());down=0;
     }
    }
   }
   // A segunda fase tem camera vertical, mapa, colisao e HUD independentes.
-  // X na tela inicial abre diretamente a fase 2 para testes da branch.
-  if(stage2){
+  if(stage==Stage::Beach){
+   if(!paused){
+    if(level3.finished){
+     if(down&(HidNpadButton_Up|HidNpadButton_Down))menuChoice=1-menuChoice;
+     if(down&(HidNpadButton_A|HidNpadButton_B)){
+      if(menuChoice==0)startBeach();else{goTitle();continue;}
+     }
+    }else{
+     float axis=float(padGetStickPos(&pad,0).x)/32767.f;
+     level3.update(dt,axis,(down&HidNpadButton_B)!=0,audio,mix);
+     if(level3.finished)setMusic(1,false,false);
+    }
+   }
+   level3.render(r,anim,frames);
+   if(level3.finished)completeMenu(r,3,menuChoice);
+   if(paused)pauseMenu(r,pauseChoice,bgmEnabled);
+   SDL_RenderPresent(r);continue;
+  }
+  if(stage==Stage::Clouds){
    if(!paused){
     if(level2.finished){
      if(down&(HidNpadButton_Up|HidNpadButton_Down))menuChoice=1-menuChoice;
      if(down&(HidNpadButton_A|HidNpadButton_B|HidNpadButton_X)){
       if(menuChoice==0){level2.reset();setMusic(2,true);}
-      else{goTitle();continue;} // No third stage yet; return to title.
+      else{startBeach();continue;}
      }
     }else{
      HidAnalogStickState s2Stick=padGetStickPos(&pad,0);
@@ -522,7 +555,7 @@ int main(int,char**){
    if(down&(HidNpadButton_A|HidNpadButton_B)){
     if(menuChoice==0)reset();
     else{
-     stage2=true;level2.reset();menuChoice=0;setMusic(2,true);
+     stage=Stage::Clouds;level2.reset();menuChoice=0;setMusic(2,true);
     }
    }
   }
