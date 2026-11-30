@@ -17,7 +17,6 @@
 #include "pause_assets_generated.h"
 #include "complete_assets_generated.h"
 #include "terrain_assets_generated.h"
-#include "water_assets_generated.h"
 
 constexpr int SW=1280, SH=720;
 constexpr float WORLD=5650.0f, GROUND=615.0f;
@@ -65,38 +64,25 @@ static void fill(SDL_Renderer*r,float x,float y,float w,float h,Uint8 R,Uint8 G,
 static void line(SDL_Renderer*r,int x,int y,int x2,int y2,Uint8 R,Uint8 G,Uint8 B,int cam=0){SDL_SetRenderDrawColor(r,R,G,B,255);SDL_RenderDrawLine(r,x-cam,y,x2-cam,y2);}
 
 // Stage 1 textures are drawn over the original geometric surfaces; physics is unchanged.
-// Animated water sprites extracted from Laura_Adventure_Agua_Leve.zip.
-static SDL_Texture* waterTextures[4]{};
-static void initWaterTextures(SDL_Renderer*r){
- for(int i=0;i<4;i++){
-  const WaterAsset&a=*water_assets[i];
-  SDL_Surface*s=SDL_CreateRGBSurfaceWithFormat(0,a.w,a.h,32,SDL_PIXELFORMAT_RGBA8888);
-  if(!s)continue;
-  Uint32*px=(Uint32*)s->pixels;int pos=0;
-  for(int j=0;j<a.count;j++){
-   const WaterRun&run=a.runs[j];
-   Uint32 color=SDL_MapRGBA(s->format,Uint8(run.rgba>>24),Uint8(run.rgba>>16),Uint8(run.rgba>>8),Uint8(run.rgba));
-   for(uint32_t k=0;k<run.count;k++)px[pos++]=color;
+static void drawAnimatedWater(SDL_Renderer* renderer, int left, int top, int width, int height,
+                              float cameraX, float cameraY, float time) {
+ const int right = left + width;
+ const int bottom = top + height;
+ auto paint = [&](int x, int y, int w, int h, Uint8 red, Uint8 green, Uint8 blue) {
+  fill(renderer, x - cameraX, y - cameraY, w, h, red, green, blue);
+ };
+ paint(left, top, width, height, 53, 101, 77);
+ paint(left, top, width, 5, 92, 153, 105);
+ for (int y = top + 14; y < bottom; y += 22) {
+  for (int x = left + 12; x < right - 12; x += 58) {
+   int drift = int(4 * std::sin(time * 1.8f + x * .045f + y * .03f));
+   paint(x + drift, y, 25, 3, 65, 126, 83);
+   paint(x + drift + 8, y + 5, 13, 2, 139, 183, 115);
   }
-  waterTextures[i]=SDL_CreateTextureFromSurface(r,s);SDL_FreeSurface(s);
  }
-}
-static void drawAnimatedWater(SDL_Renderer*r,float x,float y,float w,float h,float cx,float cy,float clock){
- if(w<=0||h<=0)return;
- SDL_SetRenderDrawColor(r,5,104,70,255);
- SDL_Rect bg{int(x-cx),int(y-cy),int(w),int(h)};SDL_RenderFillRect(r,&bg);
- int frame=(int(clock*5.0f)%4+4)%4;
- SDL_Texture*t=waterTextures[frame];if(!t)return;
- int tw=0,th=0;SDL_QueryTexture(t,nullptr,nullptr,&tw,&th);
- if(tw<=0||th<=0)return;
- // Source strip has a bright wave crest at its top. No extra blue border.
- for(int yy=0;yy<int(h);yy+=th){
-  int dh=std::min(th,int(h)-yy);
-  for(int xx=0;xx<int(w);xx+=tw){
-   int dw=std::min(tw,int(w)-xx);
-   SDL_Rect src{0,0,dw,dh},dst{int(x-cx)+xx,int(y-cy)+yy,dw,dh};
-   SDL_RenderCopy(r,t,&src,&dst);
-  }
+ for (int x = left + 8; x < right - 20; x += 43) {
+  int wave = int(3 * std::sin(time * 2.2f + x * .065f));
+  paint(x, top + 2 + wave, 23, 2, 168, 204, 143);
  }
 }
 
@@ -204,7 +190,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
  // agua dos dois corregos
  for(int n=0;n<2;n++){int a=n==0?2320:3170,b=n==0?2660:4510;
   drawAnimatedWater(r,a,635,b-a,SH-635,cam,0,time);
-  // Stone canal edges; the sprite itself starts at the waterline.
+  // Stone canal edges between the pavement and waterline.
   fill(r,a,615,14,20,70,68,73,int(cam));
   fill(r,b-14,615,14,20,70,68,73,int(cam));
  }
@@ -375,7 +361,6 @@ int main(int,char**){
  initPauseTextures(r);
  initCompleteTextures(r);
  initTerrainTextures(r);
- initWaterTextures(r);
  auto loadFrame=[&](const FrameData& frame)->SDL_Texture*{
   SDL_Surface* s=SDL_CreateRGBSurfaceWithFormat(0,frame.w,frame.h,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return nullptr;
   SDL_LockSurface(s);Uint32* px=(Uint32*)s->pixels;int pos=0;
@@ -645,5 +630,5 @@ int main(int,char**){
   if(paused)pauseMenu(r,pauseChoice,bgmEnabled);
   SDL_RenderPresent(r);
  }
- if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);for(auto&t:waterTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
+ if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
 }
