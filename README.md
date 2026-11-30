@@ -16,6 +16,6 @@ O [build #82](https://github.com/2kelvins/CuboSimulator-Switch/actions/runs/4232
 
 ## Builds e versões
 
-Na aba [Actions](https://github.com/2kelvins/CuboSimulator-Switch/actions/workflows/build.yml?query=branch%3Adesenvolvimento), escolha um build verde de `desenvolvimento`. Em **Artifacts**, o ZIP segue o padrão `LauraAdventure-v<VERSÃO>-Switch-build<NÚMERO>`. O número do build identifica a compilação. Dentro do ZIP, o jogo se chama `LauraAdventure.nro`.
+Na aba [Actions](https://github.com/2kelvins/CuboSimulator-Switch/actions/workflows/build.yml?query=branch%3Adesenvolvimento), escolha um build verde de `desenvolvimento`. Em **Artifacts**, o ZIP segue o padrão `LauraAdventure-v<VERSÃO>-Switch-build<NÚMERO>`. O número do build identifica a compilação. Dentro do ZIP, os próximos builds trazem `Laura Adventure v<VERSÃO>.nro`.
 
 Ao preparar uma nova versão do jogo, atualize `VERSION`. Use o último número para correções (por exemplo, `1.2.2`) e o do meio para uma nova fase ou funcionalidade (por exemplo, `1.3.0`). Os números em `ALTERACOES_*.txt` e nos pacotes de arte pertencem ao histórico daqueles arquivos.

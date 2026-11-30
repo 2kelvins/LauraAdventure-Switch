@@ -38,13 +38,14 @@ jobs:
           echo "Arquivos gerados:"
           ls -lh
           test -s LauraAdventure.nro
-          echo "GAME_VERSION=$(cat VERSION)" >> "$GITHUB_ENV"
-          echo "LauraAdventure.nro encontrado!"
+          version=$(cat VERSION)
+          mv LauraAdventure.nro "Laura Adventure v${version}.nro"
+          echo "GAME_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Disponibilizar Laura Adventure
         uses: actions/upload-artifact@v4
         with:
           name: LauraAdventure-v${{ env.GAME_VERSION }}-Switch-build${{ github.run_number }}
-          path: LauraAdventure.nro
+          path: "Laura Adventure v${{ env.GAME_VERSION }}.nro"
           if-no-files-found: error
           compression-level: 0
