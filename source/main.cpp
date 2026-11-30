@@ -136,6 +136,7 @@ static const char* glyph(char c){switch(c){
  case 'U':return "10001100011000110001100011000101110";case 'V':return "10001100011000110001100010101000100";
  case 'X':return "10001100010101000100010101000110001";case 'Y':return "10001100010101000100001000010000100";
  case 'Z':return "11111000010001000100010001000011111";case '-':return "00000000000000011111000000000000000";
+ case '6':return "00110010001000011110100011000101110";case '2':return "01110100010000100010001000100011111";
  case '3':return "11110000010000101110000010000111110";case '9':return "01110100011000101111000010000101110";
  case '1':return "00100011000010000100001000010001110";case '0':return "01110100011001110101110011000101110";
  case ' ':return "00000000000000000000000000000000000";default:return "00000000000000000000000000000000000";
@@ -520,7 +521,7 @@ int main(int,char**){
      if(level3.finished)setMusic(1,false,false);
     }
    }
-   level3.render(r,anim,frames);
+   level3.render(r,anim,frames,level2,mom);
    if(level3.finished)completeMenu(r,3,menuChoice);
    if(paused)pauseMenu(r,pauseChoice,bgmEnabled);
    SDL_RenderPresent(r);continue;

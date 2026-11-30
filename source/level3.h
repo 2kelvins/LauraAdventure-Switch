@@ -5,7 +5,7 @@ struct Level3 {
  static constexpr int bridge = 2270, deckEnd = 2820, beachEnd = 4050;
  static constexpr int roadY = 590, sandY = 635;
  // Boarding outside the clinic, driving off, arriving and jumping out.
- static constexpr float depart = 0.85f, cut = 2.65f, park = 4.25f, control = 5.f;
+ static constexpr float depart = 1.35f, cut = 2.65f, park = 4.25f, control = 5.f;
  float clock = 0, x = 450, feet = roadY, speedY = 0, camera = 0, stride = 0;
  bool grounded = true, left = false, finished = false, moving = false;
 
@@ -67,17 +67,31 @@ struct Level3 {
    fill(r,x+offset+7,ground-21,12,14,161,162,151,cam);
   }
  }
- void render(SDL_Renderer*r, SDL_Texture** anim,const FrameData** frames) const {
+ void render(SDL_Renderer*r, SDL_Texture** anim,const FrameData** frames, const Level2& village, SDL_Texture** mom) const {
   int cam=int(camera);
   bool clinic=clock<cut;
-  fill(r,0,0,SW,SH,171,215,225);
-  fill(r,0,260,SW,135,202,229,227);
+  const Rect& landing=village.stairs.back();
+  const float jumpTime=fraction((clock-.30f)/(depart-.30f));
+  // Use the last supported stair when coming from level two, or its top landing for a direct start.
+  float launchX=landing.x+8, launchFeet=landing.y;
+  if(village.finished){
+   for(const Rect& stair:village.stairs){
+    if(village.x+26>stair.x && village.x-26<stair.x+stair.w && std::fabs(village.feet-stair.y)<3){
+     launchX=village.x; launchFeet=stair.y; break;
+    }
+   }
+  }
+  int carGround=roadY;
+  float clinicCamY=0;
   if(clinic) {
-   building(r,36,290,430,roadY-290,246,228,205,0);
-   fill(r,100,310,261,40,71,108,119);label(r,"CONSULTORIO",125,319,3,255,247,224,0);
-   fill(r,191,465,70,125,100,156,163);
-   fill(r,0,roadY,SW,SH-roadY,89,91,90);
+   cam=int(L2_W-SW);
+   float initialY=village.finished?village.camY:landing.y-510;
+   clinicCamY=initialY+(L2_GROUND-630-initialY)*jumpTime;
+   village.drawScenery(r,mom,cam,clinicCamY,village.clock+clock,0);
+   carGround=int(L2_GROUND-clinicCamY);
   } else {
+   fill(r,0,0,SW,SH,171,215,225);
+   fill(r,0,260,SW,135,202,229,227);
    fill(r,0,379,SW,SH-379,81,160,168);
    for(int row=0;row<4;row++) {
     int offset=(int(clock*(8+row)+camera*.14f)+row*39)%143;
@@ -111,7 +125,7 @@ struct Level3 {
    fill(r,ditch+10,roadY,103,8,126,87,58,cam);
    fill(r,bridge-132,roadY-101,9,101,112,81,53,cam);
    fill(r,bridge-174,roadY-115,140,45,67,108,106,cam);
-   label(r,"RUA 93",bridge-160,roadY-109,2,252,234,192,cam);
+   label(r,"RUA 62",bridge-160,roadY-109,2,252,234,192,cam);
    label(r,"PRAIA",bridge-160,roadY-88,2,252,234,192,cam);
    for(int i=bridge;i<deckEnd;i+=16) {
     int y=int(boardAt(i));
@@ -125,10 +139,13 @@ struct Level3 {
   bool visible=true;
   int frame=grounded?(moving?1+int(stride)%6:0):(speedY<0?8:10);
   if(clinic) {
-   float t=fraction(clock/depart);
-   carX=360+1050*fraction((clock-depart)/(cut-depart));
-   spriteX=254+160*t; spriteFeet=roadY-48*t-100*4*t*(1-t);
-   visible=clock<depart; frame=8;
+   float t=jumpTime;
+   const float parkedX=L2_W-184;
+   carX=parkedX+240*fraction((clock-depart)/(cut-depart));
+   spriteX=launchX+(parkedX+72-launchX)*t;
+   spriteFeet=launchFeet+(L2_GROUND-48-launchFeet)*t-4*134*t*(1-t)-clinicCamY;
+   visible=clock<depart;
+   frame=t==0?0:(t<.32f?8:10);
   } else if(clock<control) {
    float t=fraction((clock-cut)/(park-cut));
    carX=-204+473*(1-(1-t)*(1-t));
@@ -136,7 +153,7 @@ struct Level3 {
    spriteX=carX+74+107*t; spriteFeet=roadY-48*(1-t)-96*4*t*(1-t);
    visible=clock>=park; frame=t<.5f?8:10;
   }
-  car(r,carX,roadY,cam);
+  car(r,carX,carGround,cam);
   if(visible) {
    constexpr int padding[]={3,2,4,1,7,5,2,27,8,15,11};
    const FrameData& f=*frames[frame];

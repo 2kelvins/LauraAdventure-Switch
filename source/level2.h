@@ -300,8 +300,7 @@ struct Level2 {
    camY+=(desired-camY)*std::min(1.f,dt*speed);
   }
  }
- void render(SDL_Renderer*r,SDL_Texture* mom[6],SDL_Texture* laura[18],const FrameData* frames[18])const{
-  float cx=camX,cy=camY;
+ void drawScenery(SDL_Renderer*r,SDL_Texture* mom[6],float cx,float cy,float time,int conversation)const{
   SDL_SetRenderDrawColor(r,122,218,232,255);SDL_RenderClear(r);
   // Montanhas e construcoes distantes em paralaxe suave.
   for(int i=-1;i<17;++i){
@@ -329,7 +328,7 @@ struct Level2 {
   l2box(r,pitLeft,L2_GROUND,9,340,67,47,38,cx,cy);
   l2box(r,pitRight-9,L2_GROUND,9,340,67,47,38,cx,cy);
   // Agua depois da grade: uma queda aqui reinicia a fase.
-  drawAnimatedWater(r,waterLeft,L2_GROUND,waterRight-waterLeft,360,cx,cy,clock);
+  drawAnimatedWater(r,waterLeft,L2_GROUND,waterRight-waterLeft,360,cx,cy,time);
   // Tres edificios diferentes no condominio. O primeiro fica quase a altura da tela.
   l2house(r,40,865,275,L2_GROUND,205,182,160,cx,cy);
   l2house(r,350,965,255,L2_GROUND,222,168,143,cx,cy);
@@ -403,17 +402,21 @@ struct Level2 {
   l2box(r,4097,1190,9,12,244,229,186,cx,cy);
   // Limite DIREITO invisivel do jogo: nao ha estrada depois do dentista.
   SDL_Texture* npcTex=nullptr;
-  if(interaction==1)npcTex=mom[2];
-  else if(interaction==2)npcTex=mom[3];
-  else npcTex=mom[int(clock*1.25f)%2];
+  if(conversation==1)npcTex=mom[2];
+  else if(conversation==2)npcTex=mom[3];
+  else npcTex=mom[int(time*1.25f)%2];
   const float mw=88,mh=147;
   SDL_Rect mother{int(momX-cx-mw/2),int(momFeet-cy-mh),int(mw),int(mh)};
   if(npcTex)SDL_RenderCopyEx(r,npcTex,nullptr,&mother,0,nullptr,SDL_FLIP_HORIZONTAL);
-  if(interaction==1||interaction==2){
-   SDL_Texture* speech=mom[interaction==1?4:5];
+  if(conversation==1||conversation==2){
+   SDL_Texture* speech=mom[conversation==1?4:5];
    SDL_Rect bubble{int(momX-cx+37),int(momFeet-cy-mh-15),52,58};
    if(speech)SDL_RenderCopy(r,speech,nullptr,&bubble);
   }
+ }
+ void render(SDL_Renderer*r,SDL_Texture* mom[6],SDL_Texture* laura[18],const FrameData* frames[18])const{
+  float cx=camX,cy=camY;
+  drawScenery(r,mom,cx,cy,clock,interaction);
   int sel=0;
   if(!grounded){sel=vy<-90?8:vy<100?9:10;}
   else if(runClock>0)sel=1+int(runClock*1.2f)%6;
