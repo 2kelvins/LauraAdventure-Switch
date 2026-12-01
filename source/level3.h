@@ -18,12 +18,32 @@ struct Level3 {
  Ride ride=Ride::Waiting;
  float riding=0, hop=0, splash=0;
  bool shell=false;
- struct Crab {float lo,hi;bool alive=true;};
+ struct Crab {float lo,hi;bool alive=true;float flatX=0,burst=0;};
  std::array<Crab,4> crabs{{{3000,3200},{3990,4320},{4720,5000},{5440,5770}}};
  static constexpr Rect platforms[]={{4160,555,160,12},{4380,465,160,12},{4600,375,180,12}};
  static constexpr int lagoon2=4900, bank2=5480, shellX=4690, shellY=375;
- static constexpr int shovel=11040, tunnelExit=2690;
+ static constexpr int shovel=10300, tunnelExit=2690;
  float hurt=0, knock=0, dig=-1, finale=0, fishDelay=0;
+ float damageFlash=0, airOffset=0, sandBurst=0, jetski=-1;
+ float finalFishJump=-1, finalFishBurst=0, waveStart=0, waveStartFeet=0;
+ bool finalFishGone=false;
+ static constexpr int finalFish=shore-800;
+ static void pop(SDL_AudioDeviceID audio,Mixer& mix){
+  static const auto clip=[](){
+   std::array<int16_t,7200> a{};
+   for(size_t i=0;i<a.size();++i){
+    float t=i/48000.f;
+    a[i]=int16_t(18000*std::sin(6.283185f*(490*t-1200*t*t))*std::exp(-38*t));
+   }
+   return a;
+  }();
+  play(audio,mix,clip.data(),int(clip.size()),.7f);
+ }
+ void startWave(SDL_AudioDeviceID audio,Mixer& mix){
+  ride=Ride::BigWave;finale=0;hop=0;waveStart=x;waveStartFeet=feet;
+  play(audio,mix,laura_jump,laura_jump_count,.6f);
+ }
+
  float crabX(const Crab& c)const{
   float span=c.hi-c.lo, t=std::fmod(clock*65,2*span);
   return c.lo+(t<span?t:2*span-t);
@@ -56,12 +76,21 @@ struct Level3 {
   if(crossed(seated)||crossed(boarded)||crossed(park))carDoor(audio,mix,true);
   if (clock < control || finished) return;
   hurt=std::max(0.f,hurt-dt);
+  damageFlash=std::max(0.f,damageFlash-dt);
+  sandBurst=std::max(0.f,sandBurst-dt);
+  finalFishBurst=std::max(0.f,finalFishBurst-dt);
+  for(auto& crab:crabs)crab.burst=std::max(0.f,crab.burst-dt);
+  if(jetski<0 && x>boarding-300)jetski=0;
+  if(jetski>=0)jetski+=dt;
   if(dig>=0){
    float old=dig;dig+=dt;
    if(old<.55f && dig>=.55f){
     x=tunnelExit;feet=sandY+55;speedY=-300;grounded=false;
     ride=Ride::Waiting;riding=hop=splash=fishDelay=finale=0;
-    knock=0;hurt=1;camera=std::clamp(x-420,0.f,float(beachEnd-SW));
+    knock=0;hurt=0;damageFlash=0;airOffset=0;
+    finalFishGone=false;finalFishJump=-1;finalFishBurst=0;
+    for(auto& crab:crabs){crab.alive=true;crab.burst=0;}
+    sandBurst=1.2f;camera=std::clamp(x-420,0.f,float(beachEnd-SW));
    }
    if(dig>=.55f)feet=sandY+55*(1-fraction((dig-.55f)/.55f));
    if(dig>=1.1f){dig=-1;feet=sandY;speedY=-300;grounded=false;}
@@ -71,13 +100,15 @@ struct Level3 {
   if(ride==Ride::BigWave){
    finale=std::min(4.f,finale+dt);
    float t=finale/4;
-   x=shore-720+720*t;
-   feet=surface(x)-5;
+   x=waveStart+(shore-waveStart)*t;
+   float settle=fraction(finale/.6f);
+   settle=settle*settle*(3-2*settle);
+   feet=waveStartFeet*(1-settle)+(surface(x)-5)*settle;
    if(finale>=4){ride=Ride::Landed;feet=sandY;grounded=true;speedY=0;}
    follow(dt);return;
   }
   if(ride==Ride::Surfing){
-   surf(dt,jump,audio,mix);
+   surf(dt,axis,jump,audio,mix);
    follow(dt);
    return;
   }
@@ -108,10 +139,10 @@ struct Level3 {
    float cx=crabX(crab), top=floorAt(cx)-22;
    if(std::fabs(x-cx)>40 || feet<top || feet-70>top+26)continue;
    if(speedY>=0 && previousFeet<=top+8 && !grounded){
-    crab.alive=false;feet=top;speedY=-440;grounded=false;
-    play(audio,mix,sfx_healed1,sfx_healed1_count,.5f);
+    crab.alive=false;crab.flatX=cx;crab.burst=.5f;feet=top;speedY=-440;grounded=false;
+    pop(audio,mix);
    }else if(hurt==0){
-    hurt=1.1f;knock=x<cx?-330:330;speedY=-260;grounded=false;
+    hurt=1.1f;damageFlash=.13f;knock=x<cx?-330:330;speedY=-260;grounded=false;
     play(audio,mix,sfx_damaged1,sfx_damaged1_count,.55f);
    }
   }
@@ -135,25 +166,27 @@ struct Level3 {
  float surface(float pos)const{
   float height=0;
   for(int crest:waves){
-   float movingCrest=crest+std::fmod(clock*48,360);
+   float movingCrest=crest+70*std::sin(clock*.65f);
    float d=(pos-movingCrest)/110;
    float bump=std::max(0.f,1-d*d);
-   height+=(crest==waves[0]?16:36)*bump*bump;
+   height+=(crest==waves[0]?24:46)*bump*bump*(.5f+.5f*std::sin(clock*1.8f+crest));
   }
   if(ride==Ride::BigWave){
    float t=finale/4;
-   float crest=shore-720+720*t;
+   float crest=waveStart+(shore-waveStart)*t;
    float d=(pos-crest)/210;
    height=std::max(height,165*(1-t)*std::max(0.f,1-d*d));
   }
   if(pos>shore-160)height*=fraction((shore-pos)/160);
   return sandY-height;
  }
- void surf(float dt,bool jump,SDL_AudioDeviceID audio,Mixer& mix){
+ void surf(float dt,float axis,bool jump,SDL_AudioDeviceID audio,Mixer& mix){
   float oldX=x;
   fishDelay=std::max(0.f,fishDelay-dt);
   riding=std::min(rideDuration,riding+dt*(fishDelay>0?.4f:1.f));
-  x=boarding+(shore-720-boarding)*riding/rideDuration;
+  if(hop>0)airOffset=std::clamp(airOffset+axis*125*dt,-90.f,90.f);
+  else airOffset*=std::max(0.f,1-3*dt);
+  x=boarding+(shore-720-boarding)*riding/rideDuration+airOffset;
   if(jump && hop<=0 && riding<rideDuration-hopDuration){
    hop=hopDuration;play(audio,mix,laura_jump,laura_jump_count,.55f);
   }
@@ -167,8 +200,25 @@ struct Level3 {
     play(audio,mix,sfx_damaged1,sfx_damaged1_count,.5f);
    }
   }
-  if(riding>=rideDuration){ride=Ride::BigWave;finale=0;hop=0;
-   play(audio,mix,laura_jump,laura_jump_count,.65f);}
+  if(finalFishJump<0 && x>finalFish-260)finalFishJump=0;
+  if(finalFishJump>=0)finalFishJump+=dt;
+  float fishTop=surface(finalFish)-30-80*std::sin(3.14159f*fraction(finalFishJump/1.4f));
+  bool stomp=std::fabs(x-finalFish)<45 && hop<hopDuration*.5f && feet>=fishTop-10 && feet<=fishTop+30;
+  if(!finalFishGone && (x>finalFish+30 || stomp)){
+   finalFishGone=true;finalFishBurst=.65f;pop(audio,mix);startWave(audio,mix);
+  }else if(riding>=rideDuration && !finalFishGone){
+   finalFishGone=true;finalFishBurst=.65f;pop(audio,mix);startWave(audio,mix);
+  }
+ }
+ static void particles(SDL_Renderer*r,float px,float py,float life,int cam,bool sand){
+  if(life<=0)return;
+  float t=1-life;
+  for(int i=0;i<10;++i){
+   float dir=i%2?1.f:-1.f;
+   float xx=px+dir*(12+t*(35+i*6));
+   float yy=py-t*(85+i*8)+120*t*t;
+   fill(r,xx,yy,sand?5:7,sand?4:5,sand?225:255,sand?190:227,sand?130:186,cam);
+  }
  }
  static void bodyboard(SDL_Renderer*r,float x,float y,int cam,bool lifted){
   fill(r,x-46,y,90,7,217,84,71,cam);
@@ -230,7 +280,15 @@ struct Level3 {
    fill(r,p.x+12,p.y+12,9,sandY-p.y,119,86,55,cam);
    fill(r,p.x+p.w-21,p.y+12,9,sandY-p.y,119,86,55,cam);
   }
-  for(const auto& crab:crabs)if(crab.alive){
+  for(const auto& crab:crabs)if(!crab.alive){
+   float y=floorAt(crab.flatX);
+   fill(r,crab.flatX-29,y-6,58,6,194,88,63,cam);
+   fill(r,crab.flatX-17,y-9,34,4,222,117,80,cam);
+   for(int side:{-1,1}){
+    fill(r,crab.flatX+side*11,y-12,7,2,44,44,49,cam);
+   }
+   particles(r,crab.flatX,y-12,crab.burst/.5f,cam,false);
+  }else{
    float cx=crabX(crab), y=floorAt(cx);
    fill(r,cx-21,y-20,42,16,196,81,54,cam);
    for(int side:{-1,1}){
@@ -246,6 +304,13 @@ struct Level3 {
    fill(r,fish-8,y-24,4,4,38,47,52,cam);
    fill(r,fish-22,y-10,12,5,119,78,57,cam);
   }
+  if(!finalFishGone && finalFishJump>=0){
+   int fy=int(surface(finalFish)-30-80*std::sin(3.14159f*fraction(finalFishJump/1.4f)));
+   fill(r,finalFish-20,fy,40,34,225,147,79,cam);
+   fill(r,finalFish-13,fy+4,10,10,255,246,216,cam);
+   fill(r,finalFish-10,fy+6,4,4,36,51,57,cam);
+  }
+  particles(r,finalFish,surface(finalFish)-40,finalFishBurst/.65f,cam,false);
   int moundY=int(floorAt(shovel));
   fill(r,shovel-37,moundY-12,75,12,199,167,113,cam);
   fill(r,shovel-22,moundY-22,44,13,219,190,137,cam);
@@ -253,6 +318,11 @@ struct Level3 {
   fill(r,shovel+11,moundY-24,21,19,121,151,151,cam);
   fill(r,shovel+11,moundY-73,21,8,133,93,58,cam);
   fill(r,tunnelExit-28,sandY-2,56,7,104,81,56,cam);
+  for(int side:{-1,1}){
+   fill(r,tunnelExit+side*37-17,sandY-10,34,15,205,170,114,cam);
+   fill(r,tunnelExit+side*37-10,sandY-17,20,9,229,195,137,cam);
+  }
+  particles(r,tunnelExit,sandY-14,sandBurst/1.2f,cam,true);
 
  }
  static void car(SDL_Renderer*r,int pose,float pos,int ground,int cam,float distance){
@@ -297,6 +367,14 @@ struct Level3 {
     int offset=(int(clock*(8+row)+camera*.14f)+row*39)%143;
     for(int wave=-offset;wave<SW;wave+=143)
      fill(r,wave,391+row*37,41+row*7,3,183,223,211);
+   }
+   if(jetski>=0 && jetski<7){
+    float jx=SW+100-jetski*(SW+220)/7;
+    fill(r,jx,450,63,9,238,197,105);
+    fill(r,jx+9,439,39,12,198,72,59);
+    fill(r,jx+25,421,9,19,52,71,83);
+    fill(r,jx+23,413,13,11,202,151,109);
+    for(int i=0;i<4;++i)fill(r,jx+64+i*15,453+i%2*3,10,3,216,239,222);
    }
    fill(r,0,552,SW,SH-552,231,207,158);
    // Low houses frame narrow views of the sea, then give way to restinga.
@@ -371,9 +449,9 @@ struct Level3 {
    const FrameData& f=*frames[frame];
    float h=85, w=h*f.w/f.h;
    SDL_Rect dest{int(spriteX-cam-w/2),int(spriteFeet-h+h*padding[frame]/f.h),int(w),int(h)};
-   if(hurt>0)SDL_SetTextureColorMod(anim[frame],255,155,155);
+   if(damageFlash>0)SDL_SetTextureColorMod(anim[frame],255,155,155);
    SDL_RenderCopyEx(r,anim[frame],nullptr,&dest,0,nullptr,left?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
-   if(hurt>0)SDL_SetTextureColorMod(anim[frame],255,255,255);
+   if(damageFlash>0)SDL_SetTextureColorMod(anim[frame],255,255,255);
   }
   if(!clinic && shallow(x) && feet>sandY){
    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
@@ -418,4 +496,5 @@ struct Level3 {
   }
  }
 };
+
 
