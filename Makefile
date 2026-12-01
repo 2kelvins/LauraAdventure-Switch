@@ -50,7 +50,13 @@ source/dance_generated.h: assets/dance.zip tools/generate_dance_assets.py tools/
 source/marica_breeze.h source/dance_starlight.h &: tools/generate_marica_music.py
 	python3 tools/generate_marica_music.py
 
-main.o: source/dance_scene.h source/dance_game.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h source/travel_scene.h source/travel_generated.h source/main.cpp VERSION source/level2.h source/level3.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h
+source/trike_generated.h: assets/trike.zip tools/generate_trike_assets.py tools/png_pixels.py
+	python3 tools/generate_trike_assets.py
+
+source/sunny_cordeirinho.h: assets/sunny_cordeirinho.pcm tools/generate_sunny_music.py
+	python3 tools/generate_sunny_music.py
+
+main.o: source/trike_scene.h source/trike_generated.h source/sunny_cordeirinho.h source/dance_scene.h source/dance_game.h source/dance_generated.h source/dance_starlight.h source/travel_scene.h source/travel_generated.h source/main.cpp VERSION source/level2.h source/level3.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h
 	$(CXX) $(CXXFLAGS) -c source/main.cpp -o $@
 
 $(TARGET).elf: main.o
@@ -60,5 +66,5 @@ $(TARGET).nro: $(TARGET).elf
 	elf2nro $< $@
 
 clean:
-	rm -f main.o $(TARGET).elf $(TARGET).nro source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/travel_generated.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h
+	rm -f main.o $(TARGET).elf $(TARGET).nro source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/travel_generated.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h source/trike_generated.h source/sunny_cordeirinho.h
 

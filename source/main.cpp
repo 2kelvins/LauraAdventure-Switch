@@ -11,7 +11,7 @@
 #include "level_sounds.h"
 #include "level_complete.h"
 #include "lauras_theme.h"
-#include "marica_breeze.h"
+#include "sunny_cordeirinho.h"
 #include "dance_starlight.h"
 #include "lauras_sunset.h"
 #include "lauras_cloud_hop.h"
@@ -23,7 +23,7 @@
 constexpr int SW=1280, SH=720;
 constexpr float WORLD=5650.0f, GROUND=615.0f;
 struct Voice {const int16_t* data=nullptr; int len=0,pos=0; float volume=1;};
-struct Mixer { Voice voices[8]; bool musicPlaying=true, musicRunning=true; uint64_t transportFrames=0; int musicTrack=0; int musicPos=0; float musicVolume=0.25f; };
+struct Mixer { Voice voices[8]; bool musicPlaying=true, musicRunning=true; uint64_t transportFrames=0; int musicTrack=0; int musicPos=0; float musicVolume=0.25f; float trikeGain=0,trikeHz=70,trikePhase=0; };
 static void audioCallback(void* p, Uint8* stream,int len) {
  Mixer& m=*static_cast<Mixer*>(p); auto* dst=(int16_t*)stream;
  for(int i=0;i<len/2;++i){int sum=0;
@@ -32,9 +32,9 @@ static void audioCallback(void* p, Uint8* stream,int len) {
   if(m.musicRunning){
    ++m.transportFrames;
    // 0: titulo; 1: fase 1; 2: fase 2 (Laura's Cloud Hop).
-   const int8_t* track=m.musicTrack==4?dance_starlight_pcm:m.musicTrack==3?marica_breeze_pcm:m.musicTrack==0?lauras_sunset_pcm:
+   const int8_t* track=m.musicTrack==4?dance_starlight_pcm:m.musicTrack==3?sunny_cordeirinho_pcm:m.musicTrack==0?lauras_sunset_pcm:
       (m.musicTrack==2?lauras_cloud_hop_pcm:lauras_theme_pcm);
-   const int count=m.musicTrack==4?dance_starlight_count:m.musicTrack==3?marica_breeze_count:m.musicTrack==0?lauras_sunset_count:
+   const int count=m.musicTrack==4?dance_starlight_count:m.musicTrack==3?sunny_cordeirinho_count:m.musicTrack==0?lauras_sunset_count:
       (m.musicTrack==2?lauras_cloud_hop_count:lauras_theme_count);
    if(count>1){
     int idx=(m.musicPos/2)%count;
@@ -48,6 +48,12 @@ static void audioCallback(void* p, Uint8* stream,int len) {
      m.musicPos=(m.musicTrack==2)?(lauras_cloud_hop_overlap*2):0;
     }
    }
+  }
+  if(m.trikeGain>0){
+   m.trikePhase+=6.2831853f*m.trikeHz/48000.f;
+   if(m.trikePhase>6.2831853f)m.trikePhase-=6.2831853f;
+   float motor=std::sin(m.trikePhase)+.38f*std::sin(m.trikePhase*2)+.2f*std::sin(m.trikePhase*5);
+   sum+=int(motor*4600*m.trikeGain);
   }
   dst[i]=(int16_t)std::max(-32768,std::min(32767,sum));
  }
@@ -271,6 +277,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
 #include "level2.h"
 #include "travel_scene.h"
 #include "dance_scene.h"
+#include "trike_scene.h"
 #include "level3.h"
 // Pause menu shared by both stages; warm colors echo the title screen.
 static SDL_Texture* pauseTextures[12]{};
@@ -377,6 +384,7 @@ int main(int,char**){
  initTerrainTextures(r);
  if(!initTravelTextures(r)){SDL_Quit();return 5;}
  if(!initDanceTextures(r)){SDL_Quit();return 6;}
+ if(!initTrikeTextures(r)){SDL_Quit();return 7;}
  auto loadFrame=[&](const FrameData& frame)->SDL_Texture*{
   SDL_Surface* s=SDL_CreateRGBSurfaceWithFormat(0,frame.w,frame.h,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return nullptr;
   SDL_LockSurface(s);Uint32* px=(Uint32*)s->pixels;int pos=0;
@@ -460,14 +468,16 @@ int main(int,char**){
   reset();level2.reset();stage=Stage::Village;titleScreen=true;paused=false;pauseChoice=0;titleTime=0;fade=0;fadeState=0;
   if(audio){SDL_LockAudioDevice(audio);
    for(auto&v:mix.voices)v=Voice{};
-   mix.musicTrack=0;mix.musicPos=0;mix.transportFrames=0;mix.musicRunning=true;mix.musicPlaying=bgmEnabled;
+   mix.trikeGain=0;mix.musicTrack=0;mix.musicPos=0;mix.transportFrames=0;mix.musicRunning=true;mix.musicPlaying=bgmEnabled;
    SDL_UnlockAudioDevice(audio);}
  };
  auto startBeach=[&](){
+  bool continuation=stage==Stage::Clouds;
   level3=Level3{};stage=Stage::Beach;titleScreen=false;paused=false;menuChoice=pauseChoice=0;
-  setMusic(3,true,false);
+  setMusic(2,!continuation,true);
+  if(audio){SDL_LockAudioDevice(audio);mix.trikeGain=0;SDL_UnlockAudioDevice(audio);}
  };
- auto musicTrack=[&](){return stage==Stage::Beach?(level3.dance.active && level3.dance.transition>=1.1f?4:3):stage==Stage::Clouds?2:1;};
+ auto musicTrack=[&](){return stage==Stage::Beach?(level3.dance.active && level3.dance.transition>=1.1f?4:level3.clock<Level3::exitJump?2:3):stage==Stage::Clouds?2:1;};
  auto stageFinished=[&](){
   if(stage==Stage::Beach)return level3.finished;
   return stage==Stage::Clouds?level2.finished:finished;
@@ -543,13 +553,21 @@ int main(int,char**){
      float axis=float(padGetStickPos(&pad,0).x)/32767.f;
      float before=level3.clock;
      level3.update(dt,axis,(down&HidNpadButton_B)!=0,(down&HidNpadButton_Y)!=0,audio,mix);
-     if(before<Level3::control && level3.clock>=Level3::control)setMusic(3,true);
+     if(before<Level3::exitJump && level3.clock>=Level3::exitJump)setMusic(3,true);
      if(d.active)setMusic(3,false,false);
     }
    }
    // Reconcile pause/resume without restarting a beat or playing music during the car intro.
-   bool musicReady=!paused&&!level3.finished&&(!d.active?level3.clock>=Level3::control:d.transition>=1.1f);
+   bool musicReady=!paused&&!level3.finished&&(!d.active?true:d.transition>=1.1f);
    setMusic(musicTrack(),false,musicReady);
+   if(audio){
+    float t=level3.trike,gain=0,hz=70;
+    if(!paused&&!d.active&&t>=0&&t<8){
+     gain=std::min(1.f,t/.8f)*std::min(1.f,(8-t)/1.2f)*.45f;
+     if(t>=5.3f){float u=std::min(1.f,(t-5.3f)/1.4f);hz=70+75*u;gain*=1+.4f*u;}
+    }
+    SDL_LockAudioDevice(audio);mix.trikeGain=gain;mix.trikeHz=hz;SDL_UnlockAudioDevice(audio);
+   }
    if(d.active && d.transition>=.55f)renderDance(r,d,menuChoice);
    else{level3.render(r,anim,frames,level2,mom);if(d.active)danceOverlay(r,d.transition/.55f);}
    if(paused)pauseMenu(r,pauseChoice,bgmEnabled);
@@ -695,6 +713,7 @@ int main(int,char**){
  }
  for(auto* texture:travelTextures)SDL_DestroyTexture(texture);
  if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);for(auto* texture:danceTextures)if(texture)SDL_DestroyTexture(texture);
+ for(auto* texture:trikeTextures)if(texture)SDL_DestroyTexture(texture);
  SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
 }
 

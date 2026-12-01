@@ -64,9 +64,9 @@ static void renderDance(SDL_Renderer*r,const DanceGame& d,int menuChoice){
    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
   }
   label(r,d.error>0?"OPA! TENTE DE NOVO":d.streak<2?"ACERTE DUAS PARA COMECAR":"ISSO! CONTINUE!",370,650,3,255,235,214,0);
-  for(int i=0;i<DanceGame::sequenceLength+1;++i)fill(r,400+i*21,616,17,8,i<d.streak?255:65,i<d.streak?207:65,i<d.streak?116:85);
+  for(int i=0;i<DanceGame::targetHits;++i)fill(r,400+i*21,616,17,8,i<d.hits?255:65,i<d.hits?207:65,i<d.hits?116:85);
  }
- int f=d.frame();float jump=d.won?std::max(0.f,std::sin(d.victory*6))*38:0;
+ int f=d.frame();float jump=d.won?d.celebrationLift():0;
  SDL_Rect dst{565,410-int(jump),149,168};SDL_RenderCopy(r,danceTextures[f],nullptr,&dst);
  if(d.won){
   label(r,"PARABÉNS, VOCÊ CONSEGUIU!",226,220,5,255,231,151,0);
