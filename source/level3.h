@@ -5,7 +5,10 @@ struct Level3 {
  static constexpr int bridge = 2270, deckEnd = 2820, beachEnd = 4050;
  static constexpr int roadY = 590, sandY = 635;
  // Boarding outside the clinic, driving off, arriving and jumping out.
- static constexpr float depart = 1.35f, cut = 2.65f, park = 4.25f, control = 5.f;
+ static constexpr float call=1.1f, turn=4.25f, reach=4.80f, doorOpens=5.10f, duck=5.50f;
+ static constexpr float seated=6.15f, leap=6.55f, boarded=7.50f, depart=7.95f;
+ static constexpr float cut=9.85f, park=11.55f, exitJump=11.83f, control=12.60f;
+ static constexpr int carWidth=360, carHeight=180, arrivalX=190;
  float clock = 0, x = 450, feet = roadY, speedY = 0, camera = 0, stride = 0;
  bool grounded = true, left = false, finished = false, moving = false;
 
@@ -22,7 +25,11 @@ struct Level3 {
   return roadY - 17*step;
  }
  void update(float dt, float axis, bool jump, SDL_AudioDeviceID audio, Mixer& mix) {
+  float before=clock;
   clock += dt;
+  auto crossed=[&](float cue){ return before<cue && clock>=cue; };
+  if(crossed(doorOpens)||crossed(leap))carDoor(audio,mix,false);
+  if(crossed(seated)||crossed(boarded)||crossed(park))carDoor(audio,mix,true);
   if (clock < control || finished) return;
   if (std::fabs(axis)<.15f) axis=0;
   moving=axis!=0;
@@ -50,28 +57,23 @@ struct Level3 {
    play(audio,mix,sfx_complete,sfx_complete_count,.8f);
   }
  }
- static void car(SDL_Renderer*r,float pos,int ground,int cam) {
-  int x=int(pos);
-  fill(r,x+37,ground-85,100,36,177,76,55,cam);
-  fill(r,x+44,ground-79,39,28,157,199,201,cam);
-  fill(r,x+90,ground-79,39,28,157,199,201,cam);
-  // Vovo at the wheel.
-  fill(r,x+108,ground-75,13,7,218,215,199,cam);
-  fill(r,x+109,ground-69,12,12,184,128,91,cam);
-  fill(r,x+98,ground-57,27,8,67,100,115,cam);
-  fill(r,x,ground-51,182,36,187,77,52,cam);
-  fill(r,x+3,ground-24,177,6,135,56,44,cam);
-  fill(r,x+166,ground-45,14,8,255,220,143,cam);
-  for(int offset : {24,132}) {
-   fill(r,x+offset,ground-27,26,27,45,49,54,cam);
-   fill(r,x+offset+7,ground-21,12,14,161,162,151,cam);
+ static void car(SDL_Renderer*r,int pose,float pos,int ground,int cam,float distance){
+  SDL_Rect dst{int(pos)-cam,ground-carHeight+4,carWidth,carHeight};
+  travelSprite(r,pose,dst);
+  if(distance>0){
+   double angle=distance*180/(3.14159*26);
+   for(int i=0;i<2;++i){
+    int cx=i?307:92;
+    SDL_Rect hub{dst.x+(cx-18)*carWidth/400,dst.y+148*carHeight/200,37*carWidth/400,37*carHeight/200};
+    travelSprite(r,RearHub+i,hub,false,angle);
+   }
   }
  }
  void render(SDL_Renderer*r, SDL_Texture** anim,const FrameData** frames, const Level2& village, SDL_Texture** mom) const {
   int cam=int(camera);
   bool clinic=clock<cut;
   const Rect& landing=village.stairs.back();
-  const float jumpTime=fraction((clock-.30f)/(depart-.30f));
+  const float jumpTime=fraction((clock-leap)/(boarded-leap));
   // Use the last supported stair when coming from level two, or its top landing for a direct start.
   float launchX=landing.x+8, launchFeet=landing.y;
   if(village.finished){
@@ -82,7 +84,6 @@ struct Level3 {
    }
   }
   const float parkedX=L2_W-184;
-  constexpr int carWidth=182;
   int carGround=roadY;
   float clinicCamY=0;
   if(clinic) {
@@ -136,31 +137,54 @@ struct Level3 {
     fill(r,i,y,w-1,4,211,166,110,cam);
    }
   }
-  float carX=269, spriteX=x, spriteFeet=feet;
+  float carX=arrivalX, spriteX=x, spriteFeet=feet, distance=0;
+  int carPose=Driving;
   bool visible=true;
   int frame=grounded?(moving?1+int(stride)%6:0):(speedY<0?8:10);
   if(clinic) {
    float t=jumpTime;
    float leave=fraction((clock-depart)/(cut-depart));
    carX=parkedX+(cam+SW+32-parkedX)*leave*leave;
-   spriteX=launchX+(parkedX+72-launchX)*t;
+   distance=carX-parkedX;
+   carPose=clock<doorOpens?Closed:clock<seated?Open:Driving;
+   spriteX=launchX+(parkedX+108-launchX)*t;
    spriteFeet=launchFeet+(L2_GROUND-48-launchFeet)*t-4*134*t*(1-t)-clinicCamY;
-   visible=clock<depart;
+   visible=clock<boarded;
    frame=t==0?0:(t<.32f?8:10);
   } else if(clock<control) {
    float t=fraction((clock-cut)/(park-cut));
-   carX=-204+473*(1-(1-t)*(1-t));
-   t=fraction((clock-park)/(control-park));
-   spriteX=carX+74+107*t; spriteFeet=roadY-48*(1-t)-96*4*t*(1-t);
-   visible=clock>=park; frame=t<.5f?8:10;
+   carX=-carWidth+(arrivalX+carWidth)*(1-(1-t)*(1-t));
+   distance=t<1?carX+carWidth:0;
+   t=fraction((clock-exitJump)/(control-exitJump));
+   spriteX=carX+108+(450-arrivalX-108)*t; spriteFeet=roadY-48*(1-t)-96*4*t*(1-t);
+   visible=clock>=exitJump; frame=t<.5f?8:10;
   }
-  car(r,carX,carGround,cam);
+  if(!clinic)car(r,carPose,carX,carGround,cam,distance);
   if(visible) {
    constexpr int padding[]={3,2,4,1,7,5,2,27,8,15,11};
    const FrameData& f=*frames[frame];
    float h=85, w=h*f.w/f.h;
    SDL_Rect dest{int(spriteX-cam-w/2),int(spriteFeet-h+h*padding[frame]/f.h),int(w),int(h)};
    SDL_RenderCopyEx(r,anim[frame],nullptr,&dest,0,nullptr,left?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
+  }
+  if(clinic){
+   // Laura lands behind the rear door; Grandpa stands in front of the driver's door.
+   car(r,carPose,carX,carGround,cam,distance);
+   if(clock<seated){
+    int pose=Idle1;
+    if(clock<call)pose=int(clock*3)%3==1?Idle2:Idle1;
+    else if(clock<turn)pose=Call1+int((clock-call)*4)%3;
+    else if(clock>=duck)pose=Duck;
+    else if(clock>=reach)pose=Reach;
+    SDL_Rect person{int(parkedX-cam+132),carGround-140+4,124,140};
+    travelSprite(r,pose,person,clock<turn);
+    if(clock>=call && clock<turn){
+     SDL_Rect bubble{person.x+85,person.y-42,52,58};
+     if(mom[4])SDL_RenderCopy(r,mom[4],nullptr,&bubble);
+     fill(r,336,36,608,62,35,63,84);
+     label(r,"VAMOS, LAURINHA, PRA MARICÁ!",382,55,3,255,234,197,0);
+    }
+   }
   }
  }
 };

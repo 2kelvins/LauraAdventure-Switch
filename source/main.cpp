@@ -87,20 +87,21 @@ static void drawAnimatedWater(SDL_Renderer* renderer, int left, int top, int wid
 }
 
 static SDL_Texture* terrainTextures[9]{};
-static void initTerrainTextures(SDL_Renderer*r){
- for(int i=0;i<9;i++){
-  const TerrainAsset&a=*terrain_assets[i];
+static SDL_Texture* loadPixelTexture(SDL_Renderer*r,const TerrainAsset&a,SDL_BlendMode mode){
   SDL_Surface*s=SDL_CreateRGBSurfaceWithFormat(0,a.w,a.h,32,SDL_PIXELFORMAT_RGBA8888);
-  if(!s)continue;
+  if(!s)return nullptr;
   Uint32*px=(Uint32*)s->pixels;int pos=0;
   for(int j=0;j<a.count;j++){
    const TerrainRun&run=a.runs[j];
    Uint32 color=SDL_MapRGBA(s->format,Uint8(run.rgba>>24),Uint8(run.rgba>>16),Uint8(run.rgba>>8),Uint8(run.rgba));
    for(uint32_t k=0;k<run.count;k++)px[pos++]=color;
   }
-  terrainTextures[i]=SDL_CreateTextureFromSurface(r,s);SDL_FreeSurface(s);
-  if(terrainTextures[i])SDL_SetTextureBlendMode(terrainTextures[i],SDL_BLENDMODE_NONE);
- }
+  SDL_Texture* texture=SDL_CreateTextureFromSurface(r,s);SDL_FreeSurface(s);
+  if(texture)SDL_SetTextureBlendMode(texture,mode);
+  return texture;
+}
+static void initTerrainTextures(SDL_Renderer*r){
+ for(int i=0;i<9;i++)terrainTextures[i]=loadPixelTexture(r,*terrain_assets[i],SDL_BLENDMODE_NONE);
 }
 static void textureFill(SDL_Renderer*r,int id,float x,float y,float w,float h,int cam){
  if(id<0||id>=9||!terrainTextures[id])return;
@@ -135,6 +136,7 @@ static const char* glyph(char c){switch(c){
  case 'S':return "01111100001000001110000010000111110";case 'T':return "11111001000010000100001000010000100";
  case 'U':return "10001100011000110001100011000101110";case 'V':return "10001100011000110001100010101000100";
  case 'X':return "10001100010101000100010101000110001";case 'Y':return "10001100010101000100001000010000100";
+ case ',':return "00000000000000000000000000010001000";case '!':return "00100001000010000100001000000000100";
  case 'Z':return "11111000010001000100010001000011111";case '-':return "00000000000000011111000000000000000";
  case '6':return "00110010001000011110100011000101110";case '2':return "01110100010000100010001000100011111";
  case '3':return "11110000010000101110000010000111110";case '9':return "01110100011000101111000010000101110";
@@ -142,7 +144,8 @@ static const char* glyph(char c){switch(c){
  case ' ':return "00000000000000000000000000000000000";default:return "00000000000000000000000000000000000";
  }}
 static void label(SDL_Renderer*r,const char* s,int x,int y,int scale,Uint8 R,Uint8 G,Uint8 B,int cam){
- for(;*s;s++,x+=6*scale){const char* g=glyph(*s);for(int k=0;k<35&&g[k];k++)if(g[k]=='1')fill(r,x+(k%5)*scale,y+(k/5)*scale,scale,scale,R,G,B,cam);}
+ for(;*s;s++,x+=6*scale){bool acuteA=static_cast<unsigned char>(s[0])==0xC3 && static_cast<unsigned char>(s[1])==0x81;
+  const char* g=acuteA?"00010001000111010001111111000110001":glyph(*s);if(acuteA)++s;for(int k=0;k<35&&g[k];k++)if(g[k]=='1')fill(r,x+(k%5)*scale,y+(k/5)*scale,scale,scale,R,G,B,cam);}
 }
 static void building(SDL_Renderer*r,int x,int top,int w,int h,Uint8 cr,Uint8 cg,Uint8 cb,int cam,bool windows=true){
  fill(r,x,top,w,h,cr,cg,cb,cam);textureFill(r,cr<120?0:cr>200?1:cr>185?2:3,x,top,w,h,cam);fill(r,x,top,w,9,98,66,52,cam);
@@ -261,6 +264,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
  if(!collected)rabbit(r,780,240,int(cam));
 }
 #include "level2.h"
+#include "travel_scene.h"
 #include "level3.h"
 // Pause menu shared by both stages; warm colors echo the title screen.
 static SDL_Texture* pauseTextures[12]{};
@@ -365,6 +369,7 @@ int main(int,char**){
  initPauseTextures(r);
  initCompleteTextures(r);
  initTerrainTextures(r);
+ if(!initTravelTextures(r)){SDL_Quit();return 5;}
  auto loadFrame=[&](const FrameData& frame)->SDL_Texture*{
   SDL_Surface* s=SDL_CreateRGBSurfaceWithFormat(0,frame.w,frame.h,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return nullptr;
   SDL_LockSurface(s);Uint32* px=(Uint32*)s->pixels;int pos=0;
@@ -664,5 +669,6 @@ int main(int,char**){
   if(paused)pauseMenu(r,pauseChoice,bgmEnabled);
   SDL_RenderPresent(r);
  }
+ for(auto* texture:travelTextures)SDL_DestroyTexture(texture);
  if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
 }
