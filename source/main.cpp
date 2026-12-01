@@ -344,7 +344,7 @@ static void completeMenu(SDL_Renderer*r,int stage,int choice){
  completeSprite(r,0,421,61,438,123);
  completeSprite(r,1,368,180,544,95);
  completeSprite(r,12,389,277,503,49);
- const char* msg=stage==1?"LAURA CHEGOU A ESCOLA":stage==2?"LAURA ENCONTROU A MAMAE":"LAURA CHEGOU A PRAIA";
+ const char* msg=stage==1?"LAURA CHEGOU A ESCOLA":stage==2?"LAURA ENCONTROU A MAMAE":"UMA CONCHA PRO VOVO";
  int scale=3;int width=int(std::strlen(msg))*6*scale;
  label(r,msg,640-width/2,291,scale,75,34,119,0);
  for(int i=0;i<2;i++){
@@ -522,7 +522,7 @@ int main(int,char**){
      }
     }else{
      float axis=float(padGetStickPos(&pad,0).x)/32767.f;
-     level3.update(dt,axis,(down&HidNpadButton_B)!=0,audio,mix);
+     level3.update(dt,axis,(down&HidNpadButton_B)!=0,(down&HidNpadButton_Y)!=0,audio,mix);
      if(level3.finished)setMusic(1,false,false);
     }
    }
