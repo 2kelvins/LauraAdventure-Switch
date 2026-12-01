@@ -18,10 +18,11 @@ struct Level3 {
  Ride ride=Ride::Waiting;
  float riding=0, hop=0, splash=0;
  bool shell=false;
+ DanceGame dance;
  struct Crab {float lo,hi;bool alive=true;float flatX=0,burst=0;};
  std::array<Crab,4> crabs{{{3000,3200},{3990,4320},{4720,5000},{5440,5770}}};
- static constexpr Rect platforms[]={{4160,555,160,12},{4380,465,160,12},{4600,375,180,12}};
- static constexpr int lagoon2=4900, bank2=5480, shellX=4690, shellY=375;
+ static constexpr Rect platforms[]={{4160,555,160,12},{4380,465,160,12},{4600,375,180,12},{4820,285,170,12},{5040,195,200,12}};
+ static constexpr int lagoon2=4900, bank2=5480, shellX=5140, shellY=195;
  static constexpr int shovel=10300, tunnelExit=2690;
  float hurt=0, knock=0, dig=-1, finale=0, fishDelay=0;
  float damageFlash=0, airOffset=0, sandBurst=0, jetski=-1;
@@ -155,8 +156,7 @@ struct Level3 {
    if(grounded && shell){ride=Ride::Surfing;left=false;moving=false;}
   }
   if(ride==Ride::Landed && grounded && std::fabs(x-kiosk)<110 && talk) {
-   finished=true;
-   play(audio,mix,sfx_complete,sfx_complete_count,.8f);
+   dance.active=true;
   }
  }
  void follow(float dt){
@@ -166,10 +166,11 @@ struct Level3 {
  float surface(float pos)const{
   float height=0;
   for(int crest:waves){
-   float movingCrest=crest+70*std::sin(clock*.65f);
+   float age=std::fmod(clock+(crest-waves[0])*.003f,6.f)/6.f;
+   float movingCrest=crest-280+560*age;
    float d=(pos-movingCrest)/110;
    float bump=std::max(0.f,1-d*d);
-   height+=(crest==waves[0]?24:46)*bump*bump*(.5f+.5f*std::sin(clock*1.8f+crest));
+   height+=(crest==waves[0]?24:46)*bump*bump*std::pow(std::sin(3.14159265f*age),2);
   }
   if(ride==Ride::BigWave){
    float t=finale/4;
@@ -194,7 +195,7 @@ struct Level3 {
   float t=hop/hopDuration, lift=400*t*(1-t);
   feet=surface(x)-lift-5;
   for(int fish: {boarding+600,boarding+1450,boarding+2310}){
-   if(oldX<fish && x>=fish && lift<45 && fishDelay==0){
+   if(oldX<fish && x>=fish && lift<28 && fishDelay==0){
     riding=std::max(0.f,riding-.32f);x=boarding+(shore-720-boarding)*riding/rideDuration;
     fishDelay=.9f;splash=.5f;
     play(audio,mix,sfx_damaged1,sfx_damaged1_count,.5f);
@@ -202,8 +203,8 @@ struct Level3 {
   }
   if(finalFishJump<0 && x>finalFish-260)finalFishJump=0;
   if(finalFishJump>=0)finalFishJump+=dt;
-  float fishTop=surface(finalFish)-30-80*std::sin(3.14159f*fraction(finalFishJump/1.4f));
-  bool stomp=std::fabs(x-finalFish)<45 && hop<hopDuration*.5f && feet>=fishTop-10 && feet<=fishTop+30;
+  float fishTop=surface(finalFish)-17-80*std::sin(3.14159f*fraction(finalFishJump/1.4f));
+  bool stomp=std::fabs(x-finalFish)<32 && hop<hopDuration*.5f && feet>=fishTop-10 && feet<=fishTop+30;
   if(!finalFishGone && (x>finalFish+30 || stomp)){
    finalFishGone=true;finalFishBurst=.65f;pop(audio,mix);startWave(audio,mix);
   }else if(riding>=rideDuration && !finalFishGone){
@@ -225,6 +226,15 @@ struct Level3 {
   fill(r,x-35,y+7,68,3,145,75,62,cam);
   fill(r,x-28,y,53,3,255,209,105,cam);
   fill(r,x+40,y-(lifted?6:2),12,5,238,117,74,cam);
+ }
+ static void drawFish(SDL_Renderer*r,float x,float y,int cam){
+  // Compact oval body and an unmistakable forked tail, facing left.
+  fill(r,x-14,y+4,28,12,222,153,79,cam);
+  fill(r,x-9,y,18,20,239,179,97,cam);
+  for(int i=0;i<10;++i)fill(r,x+10+i,y+9-i,2,2+2*i,202,112,64,cam);
+  fill(r,x-9,y+4,6,6,255,244,210,cam);fill(r,x-9,y+5,3,3,32,47,58,cam);
+  fill(r,x-1,y+10,7,3,179,102,58,cam);
+  fill(r,x-2,y-4,6,5,202,112,64,cam);
  }
  void beach(SDL_Renderer*r,int cam)const{
   // Clip water strips to the viewport. The sandy bed follows the walkable floor.
@@ -297,19 +307,10 @@ struct Level3 {
     fill(r,cx+side*9,y-26,5,8,255,222,169,cam);fill(r,cx+side*9,y-26,3,3,39,45,48,cam);
    }
   }
-  for(int fish:{boarding+600,boarding+1450,boarding+2310}){
-   int y=int(surface(fish));
-   fill(r,fish-18,y-30,36,35,191,130,83,cam);
-   fill(r,fish-11,y-26,9,9,250,240,207,cam);
-   fill(r,fish-8,y-24,4,4,38,47,52,cam);
-   fill(r,fish-22,y-10,12,5,119,78,57,cam);
-  }
-  if(!finalFishGone && finalFishJump>=0){
-   int fy=int(surface(finalFish)-30-80*std::sin(3.14159f*fraction(finalFishJump/1.4f)));
-   fill(r,finalFish-20,fy,40,34,225,147,79,cam);
-   fill(r,finalFish-13,fy+4,10,10,255,246,216,cam);
-   fill(r,finalFish-10,fy+6,4,4,36,51,57,cam);
-  }
+  for(int fish:{boarding+600,boarding+1450,boarding+2310})
+   drawFish(r,fish,surface(fish)-17,cam);
+  if(!finalFishGone && finalFishJump>=0)
+   drawFish(r,finalFish,surface(finalFish)-17-80*std::sin(3.14159f*fraction(finalFishJump/1.4f)),cam);
   particles(r,finalFish,surface(finalFish)-40,finalFishBurst/.65f,cam,false);
   int moundY=int(floorAt(shovel));
   fill(r,shovel-37,moundY-12,75,12,199,167,113,cam);
@@ -496,5 +497,6 @@ struct Level3 {
   }
  }
 };
+
 
 

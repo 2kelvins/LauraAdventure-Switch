@@ -44,7 +44,13 @@ source/terrain_assets_generated.h: Laura_Adventure_Texturas_Fase1_V1.zip tools/g
 source/travel_generated.h: assets/embarque.zip tools/generate_travel_assets.py tools/png_pixels.py
 	python3 tools/generate_travel_assets.py
 
-main.o: source/travel_scene.h source/travel_generated.h source/main.cpp VERSION source/level2.h source/level3.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h
+source/dance_generated.h: assets/dance.zip tools/generate_dance_assets.py tools/png_pixels.py
+	python3 tools/generate_dance_assets.py
+
+source/marica_breeze.h source/dance_starlight.h &: tools/generate_marica_music.py
+	python3 tools/generate_marica_music.py
+
+main.o: source/dance_scene.h source/dance_game.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h source/travel_scene.h source/travel_generated.h source/main.cpp VERSION source/level2.h source/level3.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h
 	$(CXX) $(CXXFLAGS) -c source/main.cpp -o $@
 
 $(TARGET).elf: main.o
@@ -54,4 +60,5 @@ $(TARGET).nro: $(TARGET).elf
 	elf2nro $< $@
 
 clean:
-	rm -f main.o $(TARGET).elf $(TARGET).nro source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/travel_generated.h
+	rm -f main.o $(TARGET).elf $(TARGET).nro source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/travel_generated.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h
+

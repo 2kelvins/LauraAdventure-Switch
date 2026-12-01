@@ -11,6 +11,8 @@
 #include "level_sounds.h"
 #include "level_complete.h"
 #include "lauras_theme.h"
+#include "marica_breeze.h"
+#include "dance_starlight.h"
 #include "lauras_sunset.h"
 #include "lauras_cloud_hop.h"
 #include "title_art.h"
@@ -21,23 +23,24 @@
 constexpr int SW=1280, SH=720;
 constexpr float WORLD=5650.0f, GROUND=615.0f;
 struct Voice {const int16_t* data=nullptr; int len=0,pos=0; float volume=1;};
-struct Mixer { Voice voices[8]; bool musicPlaying=true; int musicTrack=0; int musicPos=0; float musicVolume=0.25f; };
+struct Mixer { Voice voices[8]; bool musicPlaying=true, musicRunning=true; uint64_t transportFrames=0; int musicTrack=0; int musicPos=0; float musicVolume=0.25f; };
 static void audioCallback(void* p, Uint8* stream,int len) {
  Mixer& m=*static_cast<Mixer*>(p); auto* dst=(int16_t*)stream;
  for(int i=0;i<len/2;++i){int sum=0;
   for(auto& v:m.voices) if(v.data && v.pos<v.len){sum+=int(v.data[v.pos++]*v.volume);if(v.pos==v.len)v.data=nullptr;}
   // All three original soundtracks are 24 kHz mono; output is 48 kHz mono.
-  if(m.musicPlaying){
+  if(m.musicRunning){
+   ++m.transportFrames;
    // 0: titulo; 1: fase 1; 2: fase 2 (Laura's Cloud Hop).
-   const int8_t* track=m.musicTrack==0?lauras_sunset_pcm:
+   const int8_t* track=m.musicTrack==4?dance_starlight_pcm:m.musicTrack==3?marica_breeze_pcm:m.musicTrack==0?lauras_sunset_pcm:
       (m.musicTrack==2?lauras_cloud_hop_pcm:lauras_theme_pcm);
-   const int count=m.musicTrack==0?lauras_sunset_count:
+   const int count=m.musicTrack==4?dance_starlight_count:m.musicTrack==3?marica_breeze_count:m.musicTrack==0?lauras_sunset_count:
       (m.musicTrack==2?lauras_cloud_hop_count:lauras_theme_count);
    if(count>1){
     int idx=(m.musicPos/2)%count;
     int next=(idx+1<count)?idx+1:(m.musicTrack==2?lauras_cloud_hop_overlap:0);
     int value=(m.musicPos&1)?(int(track[idx])+int(track[next]))/2:int(track[idx]);
-    sum+=int(value*256*m.musicVolume);
+    if(m.musicPlaying)sum+=int(value*256*m.musicVolume);
     ++m.musicPos;
     if(m.musicPos>=count*2){
      // A ultima janela de 180 ms da Fase 2 e cruzada com a abertura.
@@ -145,7 +148,9 @@ static const char* glyph(char c){switch(c){
  }}
 static void label(SDL_Renderer*r,const char* s,int x,int y,int scale,Uint8 R,Uint8 G,Uint8 B,int cam){
  for(;*s;s++,x+=6*scale){bool acuteA=static_cast<unsigned char>(s[0])==0xC3 && static_cast<unsigned char>(s[1])==0x81;
-  const char* g=acuteA?"00010001000111010001111111000110001":glyph(*s);if(acuteA)++s;for(int k=0;k<35&&g[k];k++)if(g[k]=='1')fill(r,x+(k%5)*scale,y+(k/5)*scale,scale,scale,R,G,B,cam);}
+  bool acuteE=static_cast<unsigned char>(s[0])==0xC3 && static_cast<unsigned char>(s[1])==0x89;
+  bool circumE=static_cast<unsigned char>(s[0])==0xC3 && static_cast<unsigned char>(s[1])==0x8A;
+  const char* g=acuteE?"00010001001111110000111101000011111":circumE?"00100010101111110000111101000011111":acuteA?"00010001000111010001111111000110001":glyph(*s);if(acuteA||acuteE||circumE)++s;for(int k=0;k<35&&g[k];k++)if(g[k]=='1')fill(r,x+(k%5)*scale,y+(k/5)*scale,scale,scale,R,G,B,cam);}
 }
 static void building(SDL_Renderer*r,int x,int top,int w,int h,Uint8 cr,Uint8 cg,Uint8 cb,int cam,bool windows=true){
  fill(r,x,top,w,h,cr,cg,cb,cam);textureFill(r,cr<120?0:cr>200?1:cr>185?2:3,x,top,w,h,cam);fill(r,x,top,w,9,98,66,52,cam);
@@ -265,6 +270,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
 }
 #include "level2.h"
 #include "travel_scene.h"
+#include "dance_scene.h"
 #include "level3.h"
 // Pause menu shared by both stages; warm colors echo the title screen.
 static SDL_Texture* pauseTextures[12]{};
@@ -370,6 +376,7 @@ int main(int,char**){
  initCompleteTextures(r);
  initTerrainTextures(r);
  if(!initTravelTextures(r)){SDL_Quit();return 5;}
+ if(!initDanceTextures(r)){SDL_Quit();return 6;}
  auto loadFrame=[&](const FrameData& frame)->SDL_Texture*{
   SDL_Surface* s=SDL_CreateRGBSurfaceWithFormat(0,frame.w,frame.h,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return nullptr;
   SDL_LockSurface(s);Uint32* px=(Uint32*)s->pixels;int pos=0;
@@ -443,7 +450,8 @@ int main(int,char**){
  bool bgmEnabled=true;
  auto setMusic=[&](int track,bool restart,bool playing=true){
   if(audio){SDL_LockAudioDevice(audio);mix.musicTrack=track;
-   if(restart)mix.musicPos=0;
+   if(restart){mix.musicPos=0;mix.transportFrames=0;}
+   mix.musicRunning=playing;
    mix.musicPlaying=playing && bgmEnabled;SDL_UnlockAudioDevice(audio);}
  };
  auto reset=[&](){x=530;y=GROUND-35;vy=0;grounded=true;collected=false;finished=false;cam=0;landTimer=hurtTimer=jumpElapsed=dropTimer=0;menuChoice=0;worldTime=0;setMusic(1,true);};
@@ -452,14 +460,14 @@ int main(int,char**){
   reset();level2.reset();stage=Stage::Village;titleScreen=true;paused=false;pauseChoice=0;titleTime=0;fade=0;fadeState=0;
   if(audio){SDL_LockAudioDevice(audio);
    for(auto&v:mix.voices)v=Voice{};
-   mix.musicTrack=0;mix.musicPos=0;mix.musicPlaying=bgmEnabled;
+   mix.musicTrack=0;mix.musicPos=0;mix.transportFrames=0;mix.musicRunning=true;mix.musicPlaying=bgmEnabled;
    SDL_UnlockAudioDevice(audio);}
  };
  auto startBeach=[&](){
   level3=Level3{};stage=Stage::Beach;titleScreen=false;paused=false;menuChoice=pauseChoice=0;
-  setMusic(1,true);
+  setMusic(3,true,false);
  };
- auto musicTrack=[&](){return stage==Stage::Clouds?2:1;};
+ auto musicTrack=[&](){return stage==Stage::Beach?(level3.dance.active && level3.dance.transition>=1.1f?4:3):stage==Stage::Clouds?2:1;};
  auto stageFinished=[&](){
   if(stage==Stage::Beach)return level3.finished;
   return stage==Stage::Clouds?level2.finished:finished;
@@ -514,20 +522,36 @@ int main(int,char**){
   }
   // A segunda fase tem camera vertical, mapa, colisao e HUD independentes.
   if(stage==Stage::Beach){
+   auto& d=level3.dance;
    if(!paused){
     if(level3.finished){
+     d.update(dt,0,d.time);
      if(down&(HidNpadButton_Up|HidNpadButton_Down))menuChoice=1-menuChoice;
-     if(down&(HidNpadButton_A|HidNpadButton_B)){
+     if(d.victory>1 && (down&(HidNpadButton_A|HidNpadButton_B))){
       if(menuChoice==0)startBeach();else{goTitle();continue;}
      }
+    }else if(d.active){
+     bool wasReady=d.transition>=1.1f;
+     float transport=0;
+     if(audio){SDL_LockAudioDevice(audio);transport=mix.transportFrames/48000.f;SDL_UnlockAudioDevice(audio);}
+     else transport=d.time+dt;
+     unsigned arrows=((down&HidNpadButton_Left)?1:0)|((down&HidNpadButton_Down)?2:0)|((down&HidNpadButton_Up)?4:0)|((down&HidNpadButton_Right)?8:0);
+     d.update(dt,arrows,wasReady?transport:0);
+     if(!wasReady && d.transition>=1.1f)setMusic(4,true);
+     if(d.won){level3.finished=true;setMusic(4,false,false);play(audio,mix,sfx_complete,sfx_complete_count,.8f);}
     }else{
      float axis=float(padGetStickPos(&pad,0).x)/32767.f;
+     float before=level3.clock;
      level3.update(dt,axis,(down&HidNpadButton_B)!=0,(down&HidNpadButton_Y)!=0,audio,mix);
-     if(level3.finished)setMusic(1,false,false);
+     if(before<Level3::control && level3.clock>=Level3::control)setMusic(3,true);
+     if(d.active)setMusic(3,false,false);
     }
    }
-   level3.render(r,anim,frames,level2,mom);
-   if(level3.finished)completeMenu(r,3,menuChoice);
+   // Reconcile pause/resume without restarting a beat or playing music during the car intro.
+   bool musicReady=!paused&&!level3.finished&&(!d.active?level3.clock>=Level3::control:d.transition>=1.1f);
+   setMusic(musicTrack(),false,musicReady);
+   if(d.active && d.transition>=.55f)renderDance(r,d,menuChoice);
+   else{level3.render(r,anim,frames,level2,mom);if(d.active)danceOverlay(r,d.transition/.55f);}
    if(paused)pauseMenu(r,pauseChoice,bgmEnabled);
    SDL_RenderPresent(r);continue;
   }
@@ -670,6 +694,8 @@ int main(int,char**){
   SDL_RenderPresent(r);
  }
  for(auto* texture:travelTextures)SDL_DestroyTexture(texture);
- if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
+ if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);for(auto* texture:danceTextures)if(texture)SDL_DestroyTexture(texture);
+ SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
 }
+
 
