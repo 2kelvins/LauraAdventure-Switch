@@ -344,7 +344,7 @@ static void completeMenu(SDL_Renderer*r,int stage,int choice){
  completeSprite(r,0,421,61,438,123);
  completeSprite(r,1,368,180,544,95);
  completeSprite(r,12,389,277,503,49);
- const char* msg=stage==1?"LAURA CHEGOU A ESCOLA":stage==2?"LAURA ENCONTROU A MAMAE":"UMA CONCHA PRO VOVO";
+ const char* msg=stage==1?"LAURA CHEGOU A ESCOLA":stage==2?"LAURA ENCONTROU A MAMAE":"LAURA CHEGOU AO QUIOSQUE";
  int scale=3;int width=int(std::strlen(msg))*6*scale;
  label(r,msg,640-width/2,291,scale,75,34,119,0);
  for(int i=0;i<2;i++){
@@ -672,3 +672,4 @@ int main(int,char**){
  for(auto* texture:travelTextures)SDL_DestroyTexture(texture);
  if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
 }
+
