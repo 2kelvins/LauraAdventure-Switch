@@ -30,10 +30,25 @@ def decode(data):
   else:rows.extend(tuple(row[j:j+4]) for j in range(0,stride,4))
   prev=row
  return width,height,rows
+def restore_white_details(name,w,h,pixels):
+ # The supplied PNGs retained white RGB but lost alpha in these interiors.
+ # Limit repair to the lettering/teeth, never the transparent exterior.
+ bounds={"02_faixa_missao_concluida":(130,25,590,90),
+         "07_laura_comemorando":(250,183,292,199)}
+ if name not in bounds:return pixels
+ x0,y0,x1,y1=bounds[name]
+ result=list(pixels)
+ for y in range(y0,min(h,y1)):
+  for x in range(x0,min(w,x1)):
+   i=y*w+x;r,g,b,a=result[i]
+   if min(r,g,b)>=225 and a<255:result[i]=(r,g,b,255)
+ return result
+
 out=['#pragma once','#include <cstdint>','struct CompleteRun {uint32_t rgba; uint32_t count;};','struct CompleteAsset {int w,h;const CompleteRun* runs;int count;};']
 with zipfile.ZipFile("Laura_Adventure_Conclusao_Assets_V3.zip") as z:
  for idx,name in enumerate(names):
   w,h,pixels=decode(z.read(name+".png"))
+  pixels=restore_white_details(name,w,h,pixels)
   runs=[]
   for rgba in pixels:
    v=(rgba[0]<<24)|(rgba[1]<<16)|(rgba[2]<<8)|rgba[3]

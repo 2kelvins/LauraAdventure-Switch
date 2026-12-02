@@ -48,7 +48,7 @@ static void l2cloud(SDL_Renderer*r,Rect p,float cx,float cy,bool moving){
  if(moving){l2box(r,x+w*.41f,y-12,10,5,255,204,144,cx,cy);}
 }
 // Predios de condominio: varios pavimentos, paredes desgastadas e janelas.
-static void l2house(SDL_Renderer*r,float x,float roof,float w,float bottom,int R,int G,int B,float cx,float cy){
+static void l2house(SDL_Renderer*r,float x,float roof,float w,float bottom,int R,int G,int B,float cx,float cy,const Rect* reserved=nullptr,int reservedCount=0){
  float top=roof+10;
  l2box(r,x,top,w,bottom-top,R,G,B,cx,cy);
  // Residential/commercial plaster facades: no exposed-brick wall tile here.
@@ -67,6 +67,9 @@ static void l2house(SDL_Renderer*r,float x,float roof,float w,float bottom,int R
  int cols=std::max(2,int(w/86)),floors=std::max(1,int((bottom-top-30)/135));
  for(int row=0;row<floors;++row)for(int col=0;col<cols;++col){
   float wx=x+22+col*(w-45)/cols, wy=top+43+row*130;
+  Rect window{wx-7,wy-4,54,66};bool blocked=false;
+  for(int i=0;i<reservedCount;++i)if(overlap(window,reserved[i]))blocked=true;
+  if(blocked)continue;
   l2box(r,wx-4,wy-4,48,62,153,132,116,cx,cy);
   l2box(r,wx,wy,40,53,75,126,137,cx,cy);
   l2box(r,wx+4,wy+4,32,45,147,203,208,cx,cy);
@@ -111,9 +114,9 @@ struct Level2 {
  std::vector<Cloud2> clouds;
  Level2(){
   ground={{0,L2_GROUND,pitLeft,310},{pitRight,L2_GROUND,waterLeft-pitRight,310},{waterRight,L2_GROUND,L2_W-waterRight,310}};
-  // Retorno: caixa -> muros crescentes -> telhados das tres casas.
+  // Retorno: salto direto -> muros crescentes -> telhados das tres casas.
   // Muros sao de mao unica verticalmente, mas bloqueiam entrada lateral na subida.
-  walls={{1175,1350,215,15},{970,1260,185,15},{785,1170,165,15},{710,1090,155,15}};
+  walls={{1175,1365,215,15},{970,1260,185,15},{785,1170,165,15},{710,1090,155,15}};
   // Condominio: primeiro predio quase da altura da tela e dois vizinhos distintos.
   roofs={{40,865,275,15},{350,965,255,15},{667,1055,245,15},
          {3150,535,350,15}, // Autoescola alta, proxima da copa da arvore
@@ -162,7 +165,6 @@ struct Level2 {
   for(const auto&p:branches)if(onPlatform(p))return true;
   for(const auto&p:awnings)if(onPlatform(p))return true;
   for(const auto&p:stairs)if(onPlatform(p))return true;
-  if(onPlatform({1310,1426,64,64}))return true;
   for(const auto&p:clouds)if(onPlatform(p.r))return true;
   return false;
  }
@@ -220,13 +222,13 @@ struct Level2 {
   }
   float oldX=x,oldFeet=feet;
   float nx=std::max(32.f,std::min(4086.f,x+axis*420*dt));
-  // Caixa, grade e limite final com colisao lateral integral.
+  // Grade e limite final com colisao lateral integral.
   auto side=[&](const Rect&p){
    if(feet<=p.y+2||feet-68>=p.y+p.h-2)return;
    if(nx>oldX&&oldX+24<=p.x+1&&nx+24>p.x)nx=p.x-24;
    if(nx<oldX&&oldX-24>=p.x+p.w-1&&nx-24<p.x+p.w)nx=p.x+p.w+24;
   };
-  side({1310,1426,64,64});side({1475,1200,28,290});
+  side({1475,1200,28,290});
   side({4110,0,65,1880});
   // Muros: entrada pela lateral bloqueada durante a escalada. Embaixo deles,
   // a rua continua livre; saltando por baixo e possivel atravessar a face superior.
@@ -255,7 +257,6 @@ struct Level2 {
   };
   for(const auto&p:ground)land(p,false);
   for(const auto&p:stairs)land(p,false);
-  land({1310,1426,64,64},false);
   for(const auto&p:walls)land(p,true);
   for(const auto&p:roofs)land(p,true);
   for(const auto&p:branches)land(p,true);
@@ -336,10 +337,9 @@ struct Level2 {
   l2house(r,40,865,275,L2_GROUND,205,182,160,cx,cy);
   l2house(r,350,965,255,L2_GROUND,222,168,143,cx,cy);
   l2house(r,667,1055,245,L2_GROUND,204,199,170,cx,cy);
-  l2label(r,"CONDOMINIO",75,940,2,103,81,74,cx,cy);
   // Separate wall segments, preserving the gaps and building facades.
   for(const auto&p:walls){
-   float wallHeight=std::max(1.f,L2_GROUND-p.y-12);
+   float wallHeight=std::max(1.f,L2_GROUND-p.y);
    l2box(r,p.x,p.y,p.w,wallHeight,110,108,106,cx,cy);
    l2texture(r,5,p.x,p.y,p.w,wallHeight,cx,cy);
    l2box(r,p.x,p.y+wallHeight-5,p.w,5,76,73,72,cx,cy);
@@ -347,9 +347,6 @@ struct Level2 {
    l2box(r,p.x,p.y-7,p.w,3,116,120,128,cx,cy);
    for(int i=0;i<int(p.w)/48;i++)l2box(r,p.x+9+i*48,p.y+28+(i%2)*22,27,4,131,113,92,cx,cy);
   }
-  l2box(r,1310,1426,64,64,103,66,43,cx,cy);
-  l2box(r,1315,1431,54,54,178,120,74,cx,cy);
-  l2box(r,1339,1431,5,54,111,77,50,cx,cy);
   for(int i=0;i<7;i++)l2box(r,1475+i*4,1200,2,290,86,95,101,cx,cy);
   l2box(r,1471,1200,36,13,78,88,95,cx,cy);
   l2box(r,1471,1330,36,9,78,88,95,cx,cy);
@@ -377,17 +374,37 @@ struct Level2 {
   l2box(r,2550,treeTop-3,445,13,109,183,79,cx,cy);
   if(!collected)l2capy(r,2740,treeTop-4,cx,cy);
   // Autoescola mais alta e a ESQUERDA do consultorio.
-  l2house(r,3150,535,350,L2_GROUND,227,198,158,cx,cy);
-  l2box(r,3175,697,292,60,102,138,122,cx,cy);
-  l2label(r,"AUTO-ESCOLA",3190,706,2,255,245,212,cx,cy);
-  l2label(r,"PANTANAL",3215,732,2,255,245,212,cx,cy);
+  // Pantanal: blue fascia, yellow trim and glazed storefront from the reference.
+  const Rect drivingReserved[]={{3150,685,350,125},{3150,1300,350,190}};
+  l2house(r,3150,535,350,L2_GROUND,227,198,158,cx,cy,drivingReserved,2);
+  l2box(r,3150,685,350,105,32,76,157,cx,cy);
+  l2box(r,3150,785,350,16,245,190,43,cx,cy);
+  l2label(r,"AUTO ESCOLA",3185,703,2,255,255,245,cx,cy);
+  l2label(r,"PANTANAL",3184,739,4,255,255,255,cx,cy);
+  l2box(r,3150,1300,350,190,31,74,150,cx,cy);
+  l2box(r,3168,1325,314,165,44,67,78,cx,cy);
+  for(int pane=0;pane<3;++pane){
+   float px=3174+pane*103;
+   l2box(r,px,1330,95,155,112,170,188,cx,cy);
+   l2box(r,px+7,1338,9,112,179,216,221,cx,cy);
+   l2box(r,px,1413,95,21,246,196,51,cx,cy);
+  }
+  l2box(r,3314,1393,5,14,237,231,196,cx,cy);
+  // Small traffic signs on the shop windows.
+  for(int i=0;i<3;++i){
+   float px=3200+i*104;
+   l2ellipse(r,px,1461,15,15,234,239,225,cx,cy);
+   l2ellipse(r,px,1461,11,11,191,65,62,cx,cy);
+   l2box(r,px-7,1458,14,5,255,243,214,cx,cy);
+  }
   for(const auto&p:awnings){
    l2box(r,p.x,p.y,p.w,18,94,151,163,cx,cy);
    l2box(r,p.x,p.y,p.w,7,205,233,230,cx,cy);
    for(int k=0;k<7;++k)l2box(r,p.x+k*27,p.y+7,13,9,77,132,145,cx,cy);
   }
   // Consultorio e o ULTIMO predio; altura menor que a Autoescola.
-  l2house(r,3670,965,450,L2_GROUND,246,228,205,cx,cy);
+  const Rect clinicReserved[]={{3670,1090,450,172}};
+  l2house(r,3670,965,450,L2_GROUND,246,228,205,cx,cy,clinicReserved,1);
   l2box(r,3700,1100,388,62,81,158,169,cx,cy);
   l2label(r,"CONSULTORIO",3717,1119,3,255,248,232,cx,cy);
   // Degraus na direcao correta: da ESQUERDA (baixo) para DIREITA (alto).

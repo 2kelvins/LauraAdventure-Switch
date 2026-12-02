@@ -173,12 +173,12 @@ static void rabbit(SDL_Renderer*r,float x,float y,int cam){
 static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& blocks,const std::array<Rect,3>& moving,const std::vector<Rect>& returnPlatforms,bool collected){
  fill(r,0,0,SW,SH,127,195,231);
  // Parallax distante: morros e predios (0.14x)
- for(int i=0;i<22;i++){int px=i*210-int(cam*.14f);fill(r,px,235+(i%4)*16,190,GROUND-(235+(i%4)*16),94,157,156);fill(r,px+65,170+(i%3)*35,75,GROUND-(170+(i%3)*35),171,180,170);}
+ for(int i=0;i<22;i++){int px=i*210-int(cam*.14f);fill(r,px,235+(i%4)*16,190,SH-(235+(i%4)*16),94,157,156);fill(r,px+65,170+(i%3)*35,75,SH-(170+(i%3)*35),171,180,170);}
  // Predios de condominio (0.25x)
- for(int i=0;i<23;i++){int px=i*265-int(cam*.25f);int top=250+(i%4)*21;fill(r,px,top,110,GROUND-top,196,184,161);for(int j=0;j<3;j++)for(int k=0;k<4;k++)fill(r,px+14+j*32,top+30+k*54,15,24,99,125,138);}
+ for(int i=0;i<23;i++){int px=i*265-int(cam*.25f);int top=250+(i%4)*21;fill(r,px,top,110,SH-top,196,184,161);for(int j=0;j<3;j++)for(int k=0;k<4;k++)fill(r,px+14+j*32,top+30+k*54,15,24,99,125,138);}
  // Casas e arvores no plano medio (0.43x)
- for(int i=0;i<34;i++){int px=i*175-int(cam*.43f);fill(r,px,400+(i%3)*14,118,GROUND-(400+(i%3)*14),204,167,134);fill(r,px-8,389+(i%3)*14,132,17,152,79,62);// Background roofs use their original solid shading to avoid texture swimming during parallax.
-  fill(r,px+137,390,9,GROUND-390,93,67,46);fill(r,px+103,344,76,55,58,122,74);fill(r,px+114,327,53,45,72,137,80);}
+ for(int i=0;i<34;i++){int px=i*175-int(cam*.43f);fill(r,px,400+(i%3)*14,118,SH-(400+(i%3)*14),204,167,134);fill(r,px-8,389+(i%3)*14,132,17,152,79,62);// Background roofs use their original solid shading to avoid texture swimming during parallax.
+  fill(r,px+137,390,9,SH-390,93,67,46);fill(r,px+103,344,76,55,58,122,74);fill(r,px+114,327,53,45,72,137,80);}
  // Vila
  building(r,0,312,460,303,88,144,143,int(cam),false);building(r,460,310,585,305,206,164,111,int(cam),false);
  fill(r,12,362,430,40,36,102,111,int(cam));label(r,"MERCADO",92,371,4,245,213,151,int(cam));
@@ -197,6 +197,16 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
  fill(r,2110,430,210,185,111,108,110,int(cam));textureFill(r,5,2110,430,210,185,int(cam));
  fill(r,2110,425,210,12,187,174,147,int(cam));
  for(int i=0;i<5;i++)fill(r,2120+i*40,470+(i%2)*24,26,4,111,105,91,int(cam));
+ // Recessed metal gate inside the solid wall marks the blocked passage.
+ fill(r,2125,448,178,167,42,57,61,int(cam));
+ fill(r,2131,454,166,155,72,91,93,int(cam));
+ for(int gx=2137;gx<2297;gx+=16){
+  fill(r,gx,454,5,155,32,44,49,int(cam));
+  fill(r,gx+1,454,2,155,143,158,156,int(cam));
+ }
+ for(int gy:{475,564})fill(r,2131,gy,166,7,43,56,61,int(cam));
+ fill(r,2211,454,7,155,38,50,55,int(cam));
+ fill(r,2222,533,7,12,211,190,123,int(cam));
  // grade: vazada, NAO e solida
  for(int i=0;i<9;i++)fill(r,1445+i*16,435,5,180,63,69,68,int(cam));
  fill(r,1440,435,152,9,55,61,59,int(cam));
@@ -433,15 +443,14 @@ int main(int,char**){
  };
  // Rota de retorno alta: somente acessivel a partir da margem direita.
  // O salto sobre o primeiro corrego continua obrigatorio na ida.
- // Duas plataformas elevadas permitem voltar ao muro e aos telhados.
+ // Um apoio de retorno na margem direita; a plataforma suspensa foi removida.
  // A plataforma extra a direita facilita o avanco para o segundo corrego.
  std::vector<Rect> returnPlatforms={
-  {2470,315,140,20}, // retorno alto: descer no muro usando A
   {2660,420,140,20}, // acesso pela caixa na margem direita
   {3195,411,145,20}  // apoio rumo ao segundo corrego
  };
  std::vector<Rect> solid={
-  {1995,GROUND-64,64,64}, // caixa de acesso, no chao
+  {2046,GROUND-64,64,64}, // caixa de acesso, no chao
   {2790,GROUND-64,64,64}  // caixa entre os corregos
  };
  // Degraus realmente solidos: a Laura nao atravessa lateralmente nem por baixo.
@@ -648,9 +657,9 @@ int main(int,char**){
    landing(schoolBase,false,-1);
    if(dropTimer<=0)for(size_t pi=0;pi<returnPlatforms.size();++pi){
     const auto& p=returnPlatforms[pi];
-    // Os dois apoios de retorno nao capturam saltos de quem avanca
+    // O apoio de retorno nao captura saltos de quem avanca
     // da esquerda para a direita. Assim nao viram atalho sobre a agua.
-    if(pi<2 && (h>=0 || oldX<=p.x))continue;
+    if(pi<1 && (h>=0 || oldX<=p.x))continue;
     if(x+26>p.x&&x-26<p.x+p.w&&vy>=0&&oldY+35<=p.y+5&&y+35>=p.y)
      if(!landed||p.y<landedY){landed=true;landedY=p.y;onMoving=false;}
    }
