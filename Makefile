@@ -56,7 +56,10 @@ source/trike_generated.h: assets/trike.zip tools/generate_trike_assets.py tools/
 source/sunny_cordeirinho.h: assets/sunny_cordeirinho.pcm tools/generate_sunny_music.py
 	python3 tools/generate_sunny_music.py
 
-main.o: source/trike_scene.h source/trike_generated.h source/sunny_cordeirinho.h source/dance_scene.h source/dance_game.h source/dance_generated.h source/dance_starlight.h source/travel_scene.h source/travel_generated.h source/main.cpp VERSION source/level2.h source/level3.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h
+source/jetski_generated.h: assets/jetski.zip tools/generate_jetski_assets.py tools/png_pixels.py
+	python3 tools/generate_jetski_assets.py
+
+main.o: source/jetski_scene.h source/jetski_generated.h source/trike_scene.h source/trike_generated.h source/sunny_cordeirinho.h source/dance_scene.h source/dance_game.h source/dance_generated.h source/dance_starlight.h source/travel_scene.h source/travel_generated.h source/main.cpp VERSION source/level2.h source/level3.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h
 	$(CXX) $(CXXFLAGS) -c source/main.cpp -o $@
 
 $(TARGET).elf: main.o
@@ -66,5 +69,5 @@ $(TARGET).nro: $(TARGET).elf
 	elf2nro $< $@
 
 clean:
-	rm -f main.o $(TARGET).elf $(TARGET).nro source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/travel_generated.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h source/trike_generated.h source/sunny_cordeirinho.h
+	rm -f main.o $(TARGET).elf $(TARGET).nro source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/travel_generated.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h source/trike_generated.h source/sunny_cordeirinho.h source/jetski_generated.h
 

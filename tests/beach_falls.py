@@ -47,6 +47,12 @@ int main(){Mixer m;
   assert(normal.hurt==0&&normal.grounded);
   auto side=setup(5500,635);side.crabs[0]={5495,5505,true};side.update(dt,0,false,false,0,m);
   assert(side.hurt>0&&side.crabs[0].alive); // touching the side still hurts
+  for(float px:{float(Level3::lastKiosk),float(Level3::kiosk),float(Level3::lastKiosk+180)}){
+   auto venue=setup(px,Level3::floorAt(px));venue.ride=Level3::Ride::Landed;
+   assert(venue.atDanceKiosk());venue.update(dt,0,false,true,0,m);assert(venue.dance.active);
+  }
+  auto between=setup(Level3::lastKiosk-25,Level3::floorAt(Level3::lastKiosk-25));between.ride=Level3::Ride::Landed;
+  assert(!between.atDanceKiosk());between.update(dt,0,false,true,0,m);assert(!between.dance.active);
   auto surf=setup(Level3::boarding,635);surf.shell=true;surf.ride=Level3::Ride::Surfing;
   for(int f=0;f<4000&&surf.ride!=Level3::Ride::Landed;++f)surf.update(dt,0,false,false,0,m);
   assert(surf.ride==Level3::Ride::Landed&&surf.damageFlash==0);

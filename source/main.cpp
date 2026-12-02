@@ -156,7 +156,9 @@ static void label(SDL_Renderer*r,const char* s,int x,int y,int scale,Uint8 R,Uin
  for(;*s;s++,x+=6*scale){bool acuteA=static_cast<unsigned char>(s[0])==0xC3 && static_cast<unsigned char>(s[1])==0x81;
   bool acuteE=static_cast<unsigned char>(s[0])==0xC3 && static_cast<unsigned char>(s[1])==0x89;
   bool circumE=static_cast<unsigned char>(s[0])==0xC3 && static_cast<unsigned char>(s[1])==0x8A;
-  const char* g=acuteE?"00010001001111110000111101000011111":circumE?"00100010101111110000111101000011111":acuteA?"00010001000111010001111111000110001":glyph(*s);if(acuteA||acuteE||circumE)++s;for(int k=0;k<35&&g[k];k++)if(g[k]=='1')fill(r,x+(k%5)*scale,y+(k/5)*scale,scale,scale,R,G,B,cam);}
+  bool cedillaC=static_cast<unsigned char>(s[0])==0xC3 && static_cast<unsigned char>(s[1])==0x87;
+  if(cedillaC){fill(r,x+2*scale,y+7*scale,scale,scale,R,G,B,cam);fill(r,x+scale,y+8*scale,2*scale,scale,R,G,B,cam);}
+  const char* g=cedillaC?glyph('C'):acuteE?"00010001001111110000111101000011111":circumE?"00100010101111110000111101000011111":acuteA?"00010001000111010001111111000110001":glyph(*s);if(acuteA||acuteE||circumE||cedillaC)++s;for(int k=0;k<35&&g[k];k++)if(g[k]=='1')fill(r,x+(k%5)*scale,y+(k/5)*scale,scale,scale,R,G,B,cam);}
 }
 static void building(SDL_Renderer*r,int x,int top,int w,int h,Uint8 cr,Uint8 cg,Uint8 cb,int cam,bool windows=true){
  fill(r,x,top,w,h,cr,cg,cb,cam);textureFill(r,cr<120?0:cr>200?1:cr>185?2:3,x,top,w,h,cam);fill(r,x,top,w,9,98,66,52,cam);
@@ -288,6 +290,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
 #include "travel_scene.h"
 #include "dance_scene.h"
 #include "trike_scene.h"
+#include "jetski_scene.h"
 #include "level3.h"
 // Pause menu shared by both stages; warm colors echo the title screen.
 static SDL_Texture* pauseTextures[12]{};
@@ -395,6 +398,7 @@ int main(int,char**){
  if(!initTravelTextures(r)){SDL_Quit();return 5;}
  if(!initDanceTextures(r)){SDL_Quit();return 6;}
  if(!initTrikeTextures(r)){SDL_Quit();return 7;}
+ if(!initJetskiTextures(r)){SDL_Quit();return 8;}
  auto loadFrame=[&](const FrameData& frame)->SDL_Texture*{
   SDL_Surface* s=SDL_CreateRGBSurfaceWithFormat(0,frame.w,frame.h,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return nullptr;
   SDL_LockSurface(s);Uint32* px=(Uint32*)s->pixels;int pos=0;
@@ -723,6 +727,7 @@ int main(int,char**){
  for(auto* texture:travelTextures)SDL_DestroyTexture(texture);
  if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);for(auto* texture:danceTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:trikeTextures)if(texture)SDL_DestroyTexture(texture);
+ for(auto* texture:jetskiTextures)if(texture)SDL_DestroyTexture(texture);
  SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
 }
 

@@ -34,7 +34,7 @@ static void renderDance(SDL_Renderer*r,const DanceGame& d,int menuChoice){
   int x=side?1060:110;
   fill(r,x,367,110,190,36,32,61);fill(r,x+15,392,80,60,74,59,101);fill(r,x+15,471,80,62,74,59,101);
  }
- label(r,"DANCA EM MARICA",460,24,4,255,226,165,0);
+ label(r,"HORA DE DANÇAR",472,24,4,255,226,165,0);
  if(!d.won){
   for(int lane=0;lane<4;++lane){
    int x=(lane<2?380+lane*120:780+(lane-2)*120);

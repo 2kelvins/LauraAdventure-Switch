@@ -12,7 +12,8 @@ struct Level3 {
  float clock = 0, x = 450, feet = roadY, speedY = 0, camera = 0, stride = 0;
  bool grounded = true, left = false, finished = false, moving = false;
 
- static constexpr int lagoon=3260, farBank=3870, boarding=6200, shore=10100, steps=10500, kiosk=11630;
+ static constexpr int lagoon=3260, farBank=3870, boarding=6200, shore=10100, steps=10500;
+ static constexpr int lastKiosk=steps+220+910, kiosk=lastKiosk+90;
  static constexpr float rideDuration=12.f, hopDuration=.82f;
  enum class Ride { Waiting, Surfing, AutoJump, BigWave, Landed };
  Ride ride=Ride::Waiting;
@@ -77,6 +78,7 @@ struct Level3 {
   }
   return top;
  }
+ bool atDanceKiosk()const{return ride==Ride::Landed && grounded && std::fabs(x-kiosk)<=102;}
  void update(float dt, float axis, bool jump, bool talk, SDL_AudioDeviceID audio, Mixer& mix) {
   float before=clock;
   clock += dt;
@@ -199,7 +201,7 @@ struct Level3 {
    x=boarding;
    if(grounded && shell){ride=Ride::Surfing;left=false;moving=false;}
   }
-  if(ride==Ride::Landed && grounded && std::fabs(x-kiosk)<110 && talk) {
+  if(atDanceKiosk() && talk) {
    dance.active=true;
   }
  }
@@ -322,11 +324,34 @@ struct Level3 {
   fill(r,curb,street,beachEnd-curb,SH-street,99,98,93,cam);
   fill(r,curb,street,beachEnd-curb,6,193,180,150,cam);
 
-  for(int px:{curb+220,curb+680,curb+910}){
+  for(int px:{curb+220,curb+680,lastKiosk}){
    fill(r,px,street-120,180,120,172,127,87,cam);
    fill(r,px+12,street-104,156,61,78,116,113,cam);
    for(int i=0;i<10;++i)fill(r,px-10+i*20,street-140,20,24,211,110+(i%2)*60,85,cam);
   }
+  // The final kiosk is the dance venue. Equipment is decorative, not an obstacle.
+  fill(r,lastKiosk-4,street-174,188,29,43,43,78,cam);
+  label(r,"KARAOKE",lastKiosk+28,street-168,3,255,226,139,cam);
+  for(int sx:{lastKiosk-46,lastKiosk+190}){
+   fill(r,sx,street-76,36,76,32,35,53,cam);
+   fill(r,sx+4,street-71,28,67,65,60,91,cam);
+   for(int yy:{street-57,street-24}){
+    fill(r,sx+7,yy-10,22,22,25,28,43,cam);
+    fill(r,sx+12,yy-5,12,12,111,114,146,cam);
+    fill(r,sx+15,yy-2,6,6,45,49,70,cam);
+   }
+  }
+  fill(r,lastKiosk+51,street-105,78,46,32,35,53,cam);
+  fill(r,lastKiosk+57,street-99,66,34,111,207,216,cam);
+  fill(r,lastKiosk+68,street-89,39,3,247,246,214,cam);
+  fill(r,lastKiosk+68,street-81,26,3,249,199,111,cam);
+  fill(r,lastKiosk+85,street-59,10,48,47,52,68,cam);
+  fill(r,lastKiosk+68,street-11,44,7,47,52,68,cam);
+  // Microphone and stand beside the karaoke screen.
+  fill(r,lastKiosk+145,street-65,4,58,51,58,71,cam);
+  fill(r,lastKiosk+135,street-7,24,5,51,58,71,cam);
+  fill(r,lastKiosk+138,street-72,17,8,52,55,72,cam);
+  fill(r,lastKiosk+134,street-75,10,13,197,207,209,cam);
   for(int px:{curb+60,curb+440}){
    for(int row=0;row<3;++row)fill(r,px,street-57+row*10,125,7,144,92,53,cam);
    fill(r,px-5,street-27,135,9,180,124,70,cam);
@@ -416,14 +441,7 @@ struct Level3 {
     for(int wave=-offset;wave<SW;wave+=143)
      fill(r,wave,391+row*37,41+row*7,3,183,223,211);
    }
-   if(jetski>=0 && jetski<7){
-    float jx=SW+100-jetski*(SW+220)/7;
-    fill(r,jx,450,63,9,238,197,105);
-    fill(r,jx+9,439,39,12,198,72,59);
-    fill(r,jx+25,421,9,19,52,71,83);
-    fill(r,jx+23,413,13,11,202,151,109);
-    for(int i=0;i<4;++i)fill(r,jx+64+i*15,453+i%2*3,10,3,216,239,222);
-   }
+   renderJetski(r,jetski);
    renderTrike(r,trike);
    fill(r,0,552,SW,SH-552,231,207,158);
    // Low houses frame narrow views of the sea, then give way to restinga.
@@ -513,7 +531,7 @@ struct Level3 {
   if(!finished && x>deckEnd && clock>=control){
    const char* hint=!shell?"PEGUE A CONCHA ROSA":ride==Ride::Waiting?"SUBA NA PRANCHA":
       ride==Ride::Surfing?"B - SALTAR OS PEIXES":(ride==Ride::AutoJump||ride==Ride::BigWave)?"SEGURA FIRME!":
-      std::fabs(x-shovel)<85?"Y - CAVAR DE VOLTA":std::fabs(x-kiosk)<110?"Y - ENTRAR NO QUIOSQUE":"SIGA ATE O QUIOSQUE";
+      std::fabs(x-shovel)<85?"Y - CAVAR DE VOLTA":atDanceKiosk()?"Y - DANCAR NO KARAOKE":"SIGA ATE O QUIOSQUE";
    fill(r,22,22,30+int(std::strlen(hint))*18,45,39,76,84);
    label(r,hint,36,33,3,255,241,204,0);
   }
