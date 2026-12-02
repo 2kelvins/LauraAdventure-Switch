@@ -21,8 +21,12 @@ struct Level3 {
  DanceGame dance;
  struct Crab {float lo,hi;bool alive=true;float flatX=0,burst=0;};
  std::array<Crab,4> crabs{{{3000,3200},{3990,4320},{4720,5000},{5440,5770}}};
- static constexpr Rect platforms[]={{4160,555,160,12},{4380,465,160,12},{4600,375,180,12},{4820,285,170,12},{5040,195,200,12}};
- static constexpr int lagoon2=4900, bank2=5480, shellX=5140, shellY=195;
+ // Climb right, then double back above the lower platforms toward the lagoon.
+ static constexpr Rect platforms[]={{4160,555,160,12},{4380,465,160,12},{4600,375,180,12},
+                                    {4380,285,160,12},{4160,195,160,12},{3940,195,160,12}};
+ static constexpr float fallDamageHeight=300;
+ float fallPeak=roadY;
+ static constexpr int lagoon2=4900, bank2=5480, shellX=4020, shellY=195;
  static constexpr int shovel=10300, tunnelExit=2690;
  float hurt=0, knock=0, dig=-1, finale=0, fishDelay=0;
  float damageFlash=0, airOffset=0, sandBurst=0, jetski=-1;
@@ -63,12 +67,15 @@ struct Level3 {
   float depth = std::min(fraction((pos-ditch)/65), fraction((ditchEnd-pos)/65));
   return roadY + 45*depth;
  }
- static float boardAt(float pos) {
-  if (pos >= ditch+10 && pos <= ditch+112) return roadY;
-  for(const auto& p:platforms)if(pos>=p.x && pos<=p.x+p.w)return p.y;
-  if (pos < bridge || pos >= deckEnd) return 10000;
-  int step = std::min(3, int((pos-bridge)/64)+1);
-  return roadY - 17*step;
+ static float boardAt(float pos,float minY=-10000) {
+  float top=10000;
+  auto consider=[&](float y){if(y>=minY)top=std::min(top,y);};
+  if(pos>=ditch+10 && pos<=ditch+112)consider(roadY);
+  for(const auto& p:platforms)if(pos>=p.x && pos<=p.x+p.w)consider(p.y);
+  if(pos>=bridge && pos<deckEnd){
+   int step=std::min(3,int((pos-bridge)/64)+1);consider(roadY-17*step);
+  }
+  return top;
  }
  void update(float dt, float axis, bool jump, bool talk, SDL_AudioDeviceID audio, Mixer& mix) {
   float before=clock;
@@ -97,7 +104,7 @@ struct Level3 {
     sandBurst=1.2f;camera=std::clamp(x-420,0.f,float(beachEnd-SW));
    }
    if(dig>=.55f)feet=sandY+55*(1-fraction((dig-.55f)/.55f));
-   if(dig>=1.1f){dig=-1;feet=sandY;speedY=-300;grounded=false;}
+   if(dig>=1.1f){dig=-1;feet=sandY;fallPeak=feet;speedY=-300;grounded=false;}
    return;
   }
   if(ride==Ride::Landed && grounded && std::fabs(x-shovel)<85 && talk){dig=0;return;}
@@ -137,9 +144,10 @@ struct Level3 {
   moving=axis!=0;
   if (moving) left=axis<0;
   float previousFeet=feet;
+  if(grounded)fallPeak=feet;
   x=std::clamp(x+(axis*420+knock)*dt,ride==Ride::Landed?float(shore):40.f,float(beachEnd-40));
   knock*=std::max(0.f,1-6*dt);
-  float floor=floorAt(x), board=boardAt(x);
+  float floor=floorAt(x), board=boardAt(x,previousFeet-(grounded?18.f:1.f));
   if (jump && grounded) {
    grounded=false; speedY=-650;
    play(audio,mix,laura_jump,laura_jump_count,.65f);
@@ -151,18 +159,35 @@ struct Level3 {
    speedY += (speedY>0?1770.f:1500.f)*dt;
    feet += speedY*dt;
    if (previousFeet<=board+1 && speedY>=0) floor=std::min(floor,board);
-   if (speedY>=0 && feet>=floor) { feet=floor; speedY=0; grounded=true; }
+   fallPeak=std::min(fallPeak,feet);
+   // Resolve a downward crossing of a live crab before the ground impact.
+   bool stomped=false;
+   if(speedY>=0)for(auto& crab:crabs){
+    if(!crab.alive)continue;
+    float cx=crabX(crab),top=floorAt(cx)-22;
+    if(std::fabs(x-cx)<=40 && previousFeet<=top+8 && feet>=top && top<=floor){
+     crab.alive=false;crab.flatX=cx;crab.burst=.5f;feet=top;speedY=-440;
+     fallPeak=top;stomped=true;pop(audio,mix);break;
+    }
+   }
+   if(!stomped && speedY>=0 && feet>=floor){
+    feet=floor;speedY=0;grounded=true;
+    bool waterLanding=shallow(x)&&std::fabs(feet-floorAt(x))<1;
+    if(feet-fallPeak>fallDamageHeight && !waterLanding && hurt==0){
+     hurt=.7f;damageFlash=.13f;
+     play(audio,mix,sfx_damaged1,sfx_damaged1_count,.55f);
+    }
+    fallPeak=feet;
+   }
   }
-  if (grounded) stride+=std::fabs(axis)*dt*14;
+  if(grounded)stride+=std::fabs(axis)*dt*14;
   for(auto& crab:crabs){
    if(!crab.alive)continue;
-   float cx=crabX(crab), top=floorAt(cx)-22;
+   float cx=crabX(crab),top=floorAt(cx)-22;
    if(std::fabs(x-cx)>40 || feet<top || feet-70>top+26)continue;
-   if(speedY>=0 && previousFeet<=top+8 && !grounded){
-    crab.alive=false;crab.flatX=cx;crab.burst=.5f;feet=top;speedY=-440;grounded=false;
-    pop(audio,mix);
-   }else if(hurt==0){
+   if(hurt==0){
     hurt=1.1f;damageFlash=.13f;knock=x<cx?-330:330;speedY=-260;grounded=false;
+    fallPeak=feet;
     play(audio,mix,sfx_damaged1,sfx_damaged1_count,.55f);
    }
   }
