@@ -292,6 +292,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
 #include "trike_scene.h"
 #include "jetski_scene.h"
 #include "level3.h"
+#include "hoverboard_scene.h"
 // Pause menu shared by both stages; warm colors echo the title screen.
 static SDL_Texture* pauseTextures[12]{};
 static void initPauseTextures(SDL_Renderer* r){
@@ -335,7 +336,7 @@ static void pauseMenu(SDL_Renderer* r,int selection,bool bgmEnabled){
   label(r,name,650-width/2,y+21,scale,selection==i?77:255,selection==i?49:245,selection==i?94:233,0);
  }
  // Compact hints, safely within the panel.
- label(r,"X - TESTAR FASE 3",538,624,2,255,246,225,0);
+ label(r,"X - TESTAR FASE 4",538,624,2,255,246,225,0);
  label(r,"D-PAD: MOVER",428,598,2,255,246,225,0);
  label(r,"A: OK",604,598,2,255,246,225,0);
  label(r,"B/+: VOLTAR",703,598,2,255,246,225,0);
@@ -376,7 +377,7 @@ static void completeMenu(SDL_Renderer*r,int stage,int choice){
  for(int i=0;i<2;i++){
   int y=357+i*87;
   completeSprite(r,(i==0?(choice==0?2:3):(choice==1?4:5)),403,y,474,81);
-  const char* txt=i==0?"REINICIAR":stage==3?"MENU PRINCIPAL":"PROXIMO NIVEL";
+  const char* txt=i==0?"REINICIAR":stage==4?"MENU PRINCIPAL":"PROXIMO NIVEL";
   int tw=int(std::strlen(txt))*6*3;
   label(r,txt,660-tw/2,y+26,3,choice==i?75:255,choice==i?35:250,choice==i?90:245,0);
  }
@@ -427,7 +428,8 @@ int main(int,char**){
  SDL_Texture* mom[6]{};for(int i=0;i<6;i++)mom[i]=loadMamae(*momFrames[i]);
  Level2 level2;
  Level3 level3;
- enum class Stage { Village, Clouds, Beach };
+ HoverboardScene hoverScene;
+ enum class Stage { Village, Clouds, Beach, Hover };
  Stage stage=Stage::Village;
  SDL_Texture* titleTexture=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGB565,SDL_TEXTUREACCESS_STATIC,title_art_width,title_art_height);
  if(titleTexture){
@@ -490,9 +492,15 @@ int main(int,char**){
   setMusic(2,!continuation,true);
   if(audio){SDL_LockAudioDevice(audio);mix.trikeGain=0;SDL_UnlockAudioDevice(audio);}
  };
- auto musicTrack=[&](){return stage==Stage::Beach?(level3.dance.active && level3.dance.transition>=1.1f?4:level3.clock<Level3::exitJump?2:3):stage==Stage::Clouds?2:1;};
+ auto startHover=[&](){
+  hoverScene=HoverboardScene{};stage=Stage::Hover;titleScreen=false;paused=false;pauseChoice=menuChoice=0;
+  if(audio){SDL_LockAudioDevice(audio);mix.trikeGain=0;SDL_UnlockAudioDevice(audio);}
+  setMusic(3,true);
+ };
+ auto musicTrack=[&](){return stage==Stage::Beach?(level3.dance.active && level3.dance.transition>=1.1f?4:level3.clock<Level3::exitJump?2:3):stage==Stage::Hover?3:stage==Stage::Clouds?2:1;};
  auto stageFinished=[&](){
   if(stage==Stage::Beach)return level3.finished;
+  if(stage==Stage::Hover)return hoverScene.board.done;
   return stage==Stage::Clouds?level2.finished:finished;
  };
  while(appletMainLoop()&&running){
@@ -504,8 +512,10 @@ int main(int,char**){
   if(down&HidNpadButton_Minus){running=false;break;}
   if(titleScreen){
    titleTime+=dt;
-   if(down&(HidNpadButton_A|HidNpadButton_B|HidNpadButton_Plus|HidNpadButton_X)){
+   if(down&(HidNpadButton_A|HidNpadButton_B|HidNpadButton_Plus|HidNpadButton_X|HidNpadButton_Y)){
     if(down&HidNpadButton_X)startBeach();
+    else if((down&HidNpadButton_Y) && initHoverTextures(r))startHover();
+    else if(down&HidNpadButton_Y)continue;
     else{titleScreen=false;stage=Stage::Village;reset();}
     down=0; // Nao reutilizar Start como comando no mesmo quadro.
    }
@@ -521,7 +531,7 @@ int main(int,char**){
    setMusic(musicTrack(),false,!paused && !stageFinished());
    down=0; // Do not let the same button also act on the game/menu.
   }
-  if(paused && (down&HidNpadButton_X)){startBeach();down=0;}
+  if(paused && (down&HidNpadButton_X) && initHoverTextures(r)){startHover();down=0;}
   if(paused){
    if(down&HidNpadButton_Up)pauseChoice=(pauseChoice+3)%4;
    if(down&HidNpadButton_Down)pauseChoice=(pauseChoice+1)%4;
@@ -534,6 +544,7 @@ int main(int,char**){
      down=0;
     }else if(pauseChoice==1){
      if(stage==Stage::Beach)startBeach();
+     else if(stage==Stage::Hover)startHover();
      else if(stage==Stage::Clouds)level2.reset();
      else reset();
      paused=false;pauseChoice=0;
@@ -543,6 +554,25 @@ int main(int,char**){
     }
    }
   }
+  if(stage==Stage::Hover){
+   const u64 held=padGetButtons(&pad);
+   float axis=std::clamp(float(padGetStickPos(&pad,0).x)/32767.f,-1.f,1.f);
+   if(held&HidNpadButton_Left)axis=-1;
+   else if(held&HidNpadButton_Right)axis=1;
+   if(!paused){
+    if(hoverScene.board.done){
+     if(down&HidNpadButton_A)startHover();
+     else if(down&HidNpadButton_B){goTitle();continue;}
+    }else{
+     hoverScene.update(dt,axis,(down&HidNpadButton_B)!=0);
+     if(hoverScene.board.jumped||hoverScene.board.sprang)play(audio,mix,laura_jump,laura_jump_count,.65f);
+     if(hoverScene.board.done){setMusic(3,false,false);play(audio,mix,sfx_complete,sfx_complete_count,.8f);}
+    }
+   }
+   hoverScene.render(r,axis);
+   if(paused)pauseMenu(r,pauseChoice,bgmEnabled);
+   SDL_RenderPresent(r);continue;
+  }
   // A segunda fase tem camera vertical, mapa, colisao e HUD independentes.
   if(stage==Stage::Beach){
    auto& d=level3.dance;
@@ -551,7 +581,7 @@ int main(int,char**){
      d.update(dt,0,d.time);
      if(down&(HidNpadButton_Up|HidNpadButton_Down))menuChoice=1-menuChoice;
      if(d.victory>1 && (down&(HidNpadButton_A|HidNpadButton_B))){
-      if(menuChoice==0)startBeach();else{goTitle();continue;}
+      if(menuChoice==0)startBeach();else if(initHoverTextures(r)){startHover();continue;}
      }
     }else if(d.active){
      bool wasReady=d.transition>=1.1f;
@@ -728,6 +758,8 @@ int main(int,char**){
  if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);for(auto* texture:danceTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:trikeTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:jetskiTextures)if(texture)SDL_DestroyTexture(texture);
+ for(auto* texture:hoverWheels)if(texture)SDL_DestroyTexture(texture);
+ for(auto* texture:hoverTextures)if(texture)SDL_DestroyTexture(texture);
  SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
 }
 
