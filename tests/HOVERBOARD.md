@@ -1,31 +1,34 @@
-# Fase 4 — Circuito em S
+# Fase 4 — Circuito em S (1.7.2)
 
-A partir da versão 1.7.1, concluir a dança permite seguir para a fase 4.
-Atalhos: Y no título ou X no menu de pausa. B salta.
+Atalhos: Y no título ou X na pausa. B salta. A dança também leva à fase 4.
 
-Três percursos de aproximadamente 7.000 unidades, alternando direita,
-esquerda e direita, sobem por duas molas laterais nas paredes. Cada trecho tem
-duas faixas de turbo, um vão sinalizado e rampas curtas após os boosts. Cair retorna ao começo
-do trecho atual. A bandeira no terceiro trecho conclui o circuito.
+Mapa ampliado de 7.600 para 12.000 unidades de largura, com três percursos.
+Turbo mantido em 2.500 unidades/s, duas faixas por andar e aproximação extra
+para o loop. Rampas após os boosts e molas pequenas no chão impulsionam para cima.
 
-Turbo: 2.500 unidades/s (antes 1.740); duração de 1,6 s.
-O rastro rosa/lilás aprovado aparece durante a aceleração, com pulso curto
-na entrada. A mola inverte a velocidade horizontal e lança em arco
-balístico até a plataforma superior. Segurar a direção anterior não desfaz
-o impulso. A câmera antecipa a direção e acompanha a altura do salto.
+No fim dos andares 1 e 2 há uma subida até um patamar. A mola lateral, de
+60 pixels de altura, devolve Laura horizontalmente no mesmo andar. O jogador
+aperta B ao retornar para alcançar a plataforma superior, apenas 100 pixels
+acima do patamar. A placa indica o salto. Errar o salto não troca de andar
+nem reinicia a fase; é possível voltar e tentar novamente.
 
-As poses finais parado (02), acelerando (04), freando (06) e andando (10)
-ficam fixas. A virada ainda usa 11–14 uma vez. Somente o miolo circular
-da roda gira em função da distância percorrida; nenhum arquivo PNG foi
-redesenhado. Há histerese entre velocidades de entrada e saída do turbo.
+O andar do meio tem um loop completo de raio 190, percorrido automaticamente
+ao entrar pela esquerda do sentido de movimento (aproximação da direita).
+A rotação do sprite usa os pés como pivô. A pista circular é preparada numa
+textura única para evitar milhares de chamadas de desenho a cada quadro.
 
-Validação local:
+O rastro guarda posição mundial, instante, pose, orientação e rotação reais.
+As cópias antigas são reprojetadas pela câmera atual, acompanhando saltos,
+retornos e o loop. Ao reaparecer após queda, o histórico é limpo.
+
+Validação:
 
     g++ -std=c++17 -Wall -Wextra tests/hoverboard_motion.cpp -o /tmp/hover-test
     /tmp/hover-test
     python3 tests/beach_falls.py
     python3 tests/stage2_layout.py
 
-O teste cobre a rota completa a 30, 60 e 120 FPS, as duas transferências,
-retorno após quedas nos três trechos e estabilidade da seleção de poses.
-A fluidez visual e a dificuldade final ainda dependem do teste no Switch.
+Testes cobrem rota completa, loop, dois saltos manuais de retorno, ausência de
+troca automática sem salto, poses estáveis e amostras históricas do rastro.
+Rota exercitada a 30, 60 e 120 FPS. Renderização verificada por SDL em software;
+fluidez final e controles ainda precisam de validação no Switch.

@@ -758,6 +758,7 @@ int main(int,char**){
  if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);for(auto* texture:danceTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:trikeTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:jetskiTextures)if(texture)SDL_DestroyTexture(texture);
+ if(hoverLoopTexture)SDL_DestroyTexture(hoverLoopTexture);
  for(auto* texture:hoverWheels)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:hoverTextures)if(texture)SDL_DestroyTexture(texture);
  SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;

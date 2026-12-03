@@ -62,7 +62,7 @@ source/jetski_generated.h: assets/jetski.zip tools/generate_jetski_assets.py too
 source/hoverboard_generated.h: assets/hoverboard.zip tools/generate_hoverboard_assets.py tools/png_pixels.py
 	python3 tools/generate_hoverboard_assets.py
 
-main.o: source/hoverboard_scene.h source/hoverboard_motion.h source/hoverboard_generated.h source/jetski_scene.h source/jetski_generated.h source/trike_scene.h source/trike_generated.h source/sunny_cordeirinho.h source/dance_scene.h source/dance_game.h source/dance_generated.h source/dance_starlight.h source/travel_scene.h source/travel_generated.h source/main.cpp VERSION source/level2.h source/level3.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h
+main.o: source/hoverboard_trail.h source/hoverboard_scene.h source/hoverboard_motion.h source/hoverboard_generated.h source/jetski_scene.h source/jetski_generated.h source/trike_scene.h source/trike_generated.h source/sunny_cordeirinho.h source/dance_scene.h source/dance_game.h source/dance_generated.h source/dance_starlight.h source/travel_scene.h source/travel_generated.h source/main.cpp VERSION source/level2.h source/level3.h source/mamae_frames.h source/lauras_cloud_hop.h source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h
 	$(CXX) $(CXXFLAGS) -c source/main.cpp -o $@
 
 $(TARGET).elf: main.o
