@@ -66,7 +66,7 @@ struct HoverboardScene {
   SDL_Rect dst{int(board.x-camera-pivotX*scale),int(board.feet-cameraY-hoverPivot[f][1]*scale),int(190*scale),int(200*scale)};
 
   if(boostAmount>.01f){
-   SDL_SetRenderDrawBlendMode(r,1);
+   SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
    for(int i=4;i>=1;--i){
     SDL_Rect ghost=dst;ghost.x-=board.facing*i*24;
     SDL_SetTextureColorMod(hoverTextures[f],235,110,245);
@@ -95,7 +95,7 @@ struct HoverboardScene {
      SDL_RenderDrawLine(r,int(cx+rx*std::cos(a)),int(yy+ry*std::sin(a)),int(cx+rx*std::cos(b)),int(yy+ry*std::sin(b)));
     }
    }
-   SDL_SetRenderDrawBlendMode(r,0);
+   SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
   }
   SDL_RenderCopyEx(r,hoverTextures[f],nullptr,&dst,0,nullptr,flip?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
   // Only the circular hub rotates; the character and outer tire stay fixed.
