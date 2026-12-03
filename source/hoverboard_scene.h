@@ -13,9 +13,11 @@ static bool initHoverTextures(SDL_Renderer* r){
 }
 struct HoverboardScene {
  Hoverboard board;
- float camera=0,cameraY=1000;
+ float camera=0,cameraY=1000, boostGlow=0, boostAmount=0;
  void update(float dt,float axis,bool jump){
   board.tick(dt,axis,jump);
+  boostGlow=board.boosted?.28f:std::max(0.f,boostGlow-dt);
+  boostAmount+=(float(board.fast)-boostAmount)*std::min(1.f,dt*14);
   float target=std::clamp(board.x-640.f+board.vx*.18f,0.f,Hoverboard::world-SW);
   camera+=(target-camera)*std::min(1.f,dt*6.f);
   float targetY=std::clamp(board.feet-510.f,0.f,1080.f);
@@ -25,7 +27,7 @@ struct HoverboardScene {
   int c=int(camera),cy=int(cameraY);
   fill(r,0,0,SW,SH,158,217,234);
   fill(r,0,430,SW,290,190,232,221);
-  for(int i=0;i<16;++i){int wx=80+i*235,h=100+i*29%150,y=350-h;fill(r,wx,y,137,h+370,131,180,183,int(camera*.3f));
+  for(int i=0;i<24;++i){int wx=80+i*235,h=100+i*29%150,y=350-h;fill(r,wx,y,137,h+370,131,180,183,int(camera*.3f));
    for(int j=0;j<4;++j)fill(r,wx+14+j*31,y+20,15,24,206,234,228,int(camera*.3f));}
   for(int l=0;l<3;++l){
    // Small cached-independent segments avoid a per-pixel draw loop.
@@ -36,24 +38,65 @@ struct HoverboardScene {
     fill(r,wx,y,10,55,66,67,92,c);fill(r,wx,y,10,6,242,181,153,c);
     if((wx/70)%2==0)fill(r,wx,y+30,10,3,186,170,164,c);
    }
-   int bx=int(Hoverboard::boostX(l)),by=int(Hoverboard::ground(bx,l))-cy;
+   for(int pad=0;pad<2;++pad){
+   int bx=int(Hoverboard::boostX(l,pad)),by=int(Hoverboard::ground(bx,l))-cy;
    fill(r,bx-110,by-7,220,10,246,181,62,c);
    int dir=l==1?-1:1;
    for(int k=-1;k<=1;++k){int px=bx+k*60;line(r,px-dir*12,by-30,px,by-20,220,110,45,c);line(r,px,by-20,px-dir*12,by-10,220,110,45,c);}
-   int sign=l==1?2400:1400,sy=int(Hoverboard::ground(sign,l))-cy;
+   }
+   int sign=int(l==1?Hoverboard::gapEnd(l)+550:Hoverboard::gapStart(l)-550),sy=int(Hoverboard::ground(sign,l))-cy;
    fill(r,sign,sy-100,5,100,80,62,110,c);fill(r,sign-60,sy-120,125,35,90,62,120,c);label(r,"B - PULE",sign-50,sy-110,2,255,230,165,c);
-   if(l<2){int sx=l==0?3510:190,sy=int(Hoverboard::ground(sx,l))-cy;
-    fill(r,sx-24,sy-18,48,18,232,108,171,c);
-    for(int k=0;k<3;++k){line(r,sx-20,sy-20-k*9,sx+20,sy-25-k*9,255,210,75,c);}
-    label(r,"MOLA",sx-35,sy-80,2,76,62,94,c);
+   if(l<2){int sx=int(Hoverboard::springX(l)),sy=int(Hoverboard::ground(sx,l))-cy;
+    int dir=l==0?1:-1;
+    fill(r,sx+(dir>0?30:-60),sy-320,30,375,85,63,116,c);
+    fill(r,sx+(dir>0?-8:-6),sy-300,14,295,232,108,171,c);
+    for(int k=0;k<10;++k){int y=sy-285+k*27;
+     line(r,sx,y,sx+dir*30,y+12,255,210,75,c);
+     line(r,sx+dir*30,y+12,sx,y+25,255,210,75,c);
+    }
+    label(r,"MOLA",sx-35,sy-355,2,76,62,94,c);
+    label(r,l==0?"VOLTE PARA A ESQUERDA":"VOLTE PARA A DIREITA",sx-240,sy-390,2,76,62,94,c);
    }
   }
-  int fy=int(Hoverboard::ground(3540,2))-cy;
-  fill(r,3540,fy-150,7,150,85,60,100,c);
-  fill(r,3547,fy-150,95,50,235,92,165,c);label(r,"FIM",3555,fy-138,3,255,255,255,c);
+  int fy=int(Hoverboard::ground(Hoverboard::finishX()+40,2))-cy;
+  fill(r,Hoverboard::finishX()+40,fy-150,7,150,85,60,100,c);
+  fill(r,Hoverboard::finishX()+47,fy-150,95,50,235,92,165,c);label(r,"FIM",int(Hoverboard::finishX()+55),fy-138,3,255,255,255,c);
   int f=board.frame(axis);bool flip=f<10&&board.facing<0;constexpr float scale=.57f;
   int pivotX=flip?190-hoverPivot[f][0]:hoverPivot[f][0];
   SDL_Rect dst{int(board.x-camera-pivotX*scale),int(board.feet-cameraY-hoverPivot[f][1]*scale),int(190*scale),int(200*scale)};
+
+  if(boostAmount>.01f){
+   SDL_SetRenderDrawBlendMode(r,1);
+   for(int i=4;i>=1;--i){
+    SDL_Rect ghost=dst;ghost.x-=board.facing*i*24;
+    SDL_SetTextureColorMod(hoverTextures[f],235,110,245);
+    SDL_SetTextureAlphaMod(hoverTextures[f],Uint8(boostAmount*(65-i*11)));
+    SDL_RenderCopyEx(r,hoverTextures[f],nullptr,&ghost,0,nullptr,flip?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
+   }
+   SDL_SetTextureColorMod(hoverTextures[f],255,255,255);SDL_SetTextureAlphaMod(hoverTextures[f],255);
+   float cx=board.x-camera, yy=board.feet-cameraY-53;
+   for(int i=0;i<9;++i){
+    float phase=std::fmod(board.clock*3.5f+i*.137f,1.f);
+    int xx=int(cx-board.facing*(42+phase*160)),y=int(yy-46+(i*23)%95);
+    SDL_SetRenderDrawColor(r,255,Uint8(150+i*10),245,Uint8(110*boostAmount*(1-phase)));
+    SDL_RenderDrawLine(r,xx,y,xx-board.facing*(25+i%3*13),y);
+   }
+   // An open aerodynamic arc and a single expanding pulse on entry.
+   for(int layer=0;layer<2;++layer){
+    float rx=58+layer*6,ry=57+layer*6;
+    SDL_SetRenderDrawColor(r,255,Uint8(150+layer*70),245,Uint8(110*boostAmount));
+    for(int j=-65;j<65;++j){float a=j*.02f,b=(j+1)*.02f;
+     SDL_RenderDrawLine(r,int(cx+board.facing*rx*std::cos(a)),int(yy+ry*std::sin(a)),int(cx+board.facing*rx*std::cos(b)),int(yy+ry*std::sin(b)));
+    }
+   }
+   if(boostGlow>0){float t=1-boostGlow/.28f,rx=45+t*65,ry=45+t*25;
+    SDL_SetRenderDrawColor(r,255,235,255,Uint8(180*(1-t)));
+    for(int j=0;j<64;++j){float a=j*.09817477f,b=(j+1)*.09817477f;
+     SDL_RenderDrawLine(r,int(cx+rx*std::cos(a)),int(yy+ry*std::sin(a)),int(cx+rx*std::cos(b)),int(yy+ry*std::sin(b)));
+    }
+   }
+   SDL_SetRenderDrawBlendMode(r,0);
+  }
   SDL_RenderCopyEx(r,hoverTextures[f],nullptr,&dst,0,nullptr,flip?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
   // Only the circular hub rotates; the character and outer tire stay fixed.
   int hx=hoverHub[f][0],hy=hoverHub[f][1];if(flip)hx=190-hx;

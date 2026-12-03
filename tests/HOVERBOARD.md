@@ -1,12 +1,18 @@
 # Fase 4 — Circuito em S
 
-A partir da versão 1.7.0, concluir a dança permite seguir para a fase 4.
+A partir da versão 1.7.1, concluir a dança permite seguir para a fase 4.
 Atalhos: Y no título ou X no menu de pausa. B salta.
 
-Três percursos de aproximadamente 3.300 unidades, alternando direita,
-esquerda e direita, sobem por duas molas automáticas. Cada trecho tem
-uma faixa de turbo, um vão sinalizado e uma rampa. Cair retorna ao começo
+Três percursos de aproximadamente 7.000 unidades, alternando direita,
+esquerda e direita, sobem por duas molas laterais nas paredes. Cada trecho tem
+duas faixas de turbo, um vão sinalizado e rampas curtas após os boosts. Cair retorna ao começo
 do trecho atual. A bandeira no terceiro trecho conclui o circuito.
+
+Turbo: 2.500 unidades/s (antes 1.740); duração de 1,6 s.
+O rastro rosa/lilás aprovado aparece durante a aceleração, com pulso curto
+na entrada. A mola inverte a velocidade horizontal e lança em arco
+balístico até a plataforma superior. Segurar a direção anterior não desfaz
+o impulso. A câmera antecipa a direção e acompanha a altura do salto.
 
 As poses finais parado (02), acelerando (04), freando (06) e andando (10)
 ficam fixas. A virada ainda usa 11–14 uma vez. Somente o miolo circular
