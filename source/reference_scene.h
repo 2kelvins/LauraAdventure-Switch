@@ -1,0 +1,55 @@
+#pragma once
+#include "hoverboard_scene.h"
+#include "reference_motion.h"
+#include "reference_map_generated.h"
+static SDL_Texture* referenceChunks[100]{};
+static bool initReferenceTextures(SDL_Renderer* r){
+ if(!initHoverTextures(r))return false;
+ for(int cy=0;cy<5;++cy)for(int cx=0;cx<20;++cx){
+  int id=cy*20+cx;if(referenceChunks[id])continue;
+  auto* s=SDL_CreateRGBSurfaceWithFormat(0,512,256,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return false;
+  Uint32 colors[256]{};for(unsigned i=0;i<sizeof(referencePalette)/sizeof(referencePalette[0]);++i)colors[i]=SDL_MapRGBA(s->format,referencePalette[i][0],referencePalette[i][1],referencePalette[i][2],255);
+  for(int y=0;y<256;++y){auto* out=(Uint32*)((Uint8*)s->pixels+y*s->pitch);for(int x=0;x<512;++x){int mx=cx*512+x,my=cy*256+y,tile=referenceGrid[(my/16)*640+mx/16];out[x]=colors[referenceTiles[tile][(my%16)*16+mx%16]];}}
+  referenceChunks[id]=SDL_CreateTextureFromSurface(r,s);SDL_FreeSurface(s);if(!referenceChunks[id])return false;
+ }
+ return true;
+}
+struct ReferenceScene {
+ ReferenceMotion board;HoverTrail trail;float camera=0,cameraY=700,boostAmount=0;
+ void update(float dt,float axis,bool jump){
+  float previous=board.recovery;board.tick(dt,axis,jump);if(board.recovery>previous)trail.clear();
+  int f=board.frame(axis);trail.add(board.x,board.feet,board.rotation,board.clock,f,board.pathId<0&&board.facing<0);
+  boostAmount+=(float(board.fast)-boostAmount)*std::min(1.f,dt*14);
+  float target=std::clamp(board.x-320.f+(board.pathId>=0?0:board.vx*.10f),0.f,ReferenceMotion::world-640);
+  camera+=(target-camera)*std::min(1.f,dt*8);
+  float ty=std::clamp(board.feet-250.f,0.f,ReferenceMotion::height-360);
+  cameraY+=(ty-cameraY)*std::min(1.f,dt*8);
+ }
+ void render(SDL_Renderer* r,float axis)const{
+  fill(r,0,0,SW,SH,0,151,255);
+  int x0=std::clamp(int(camera/512),0,19),x1=std::clamp(int((camera+640)/512),0,19);
+  int y0=std::clamp(int(cameraY/256),0,4),y1=std::clamp(int((cameraY+360)/256),0,4);
+  for(int y=y0;y<=y1;++y)for(int x=x0;x<=x1;++x){SDL_Rect dst{int((x*512-camera)*2),int((y*256-cameraY)*2),1024,512};SDL_RenderCopy(r,referenceChunks[y*20+x],nullptr,&dst);}
+  for(float x:ReferenceMotion::pads){if(x<camera-70||x>camera+710)continue;int c=ReferenceMotion::column(x);for(int k=0;k<referenceFloors[c][0];++k){float y=ReferenceMotion::floorY(x,k);int sx=int((x-camera)*2),sy=int((y-cameraY)*2);fill(r,sx-45,sy-5,90,6,255,190,70);for(int j=-1;j<=1;++j){line(r,sx+j*27-8,sy-22,sx+j*27+4,sy-14,255,220,110);line(r,sx+j*27+4,sy-14,sx+j*27-8,sy-6,255,220,110);}}}
+  for(float x:ReferenceMotion::springs){if(x<camera-50||x>camera+690)continue;int c=ReferenceMotion::column(x);for(int k=0;k<referenceFloors[c][0];++k){int sx=int((x-camera)*2),sy=int((ReferenceMotion::floorY(x,k)-cameraY)*2);fill(r,sx-20,sy-5,40,5,85,55,110);fill(r,sx-24,sy-24,48,7,235,110,170);line(r,sx-15,sy-8,sx+15,sy-17,255,220,90);}}
+  auto rider=[&](int f,float x,float feet,float rotation,bool flip,int alpha,bool ghost){
+   constexpr float scale=.57f;int px=flip?190-hoverPivot[f][0]:hoverPivot[f][0];SDL_Point pivot{int(px*scale),int(hoverPivot[f][1]*scale)};
+   SDL_Rect dst{int((x-camera)*2)-pivot.x,int((feet-cameraY)*2)-pivot.y,int(190*scale),int(200*scale)};
+   SDL_SetTextureColorMod(hoverTextures[f],ghost?235:255,ghost?110:255,ghost?245:255);SDL_SetTextureAlphaMod(hoverTextures[f],Uint8(alpha));
+   SDL_RenderCopyEx(r,hoverTextures[f],nullptr,&dst,rotation,&pivot,flip?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
+   SDL_SetTextureColorMod(hoverTextures[f],255,255,255);SDL_SetTextureAlphaMod(hoverTextures[f],255);
+   if(!ghost&&f<10){float hx=(flip?190-hoverHub[f][0]:hoverHub[f][0])-px,hy=hoverHub[f][1]-hoverPivot[f][1],a=rotation*ReferenceMotion::pi/180;
+    float xx=(x-camera)*2+(hx*std::cos(a)-hy*std::sin(a))*scale,yy=(feet-cameraY)*2+(hx*std::sin(a)+hy*std::cos(a))*scale;
+    SDL_Rect wheel{int(xx-5),int(yy-5),11,11};SDL_RenderCopyEx(r,hoverWheels[f],nullptr,&wheel,board.wheelAngle+rotation,nullptr,SDL_FLIP_NONE);
+   }
+  };
+  for(int i=4;i>=1;--i){auto* h=trail.atAge(board.clock,i*.04f);if(h&&boostAmount>.02f)rider(h->frame,h->x,h->y,h->rotation,h->flip,int(boostAmount*(78-i*13)),true);}
+  int f=board.frame(axis);rider(f,board.x,board.feet,board.rotation,board.pathId<0&&board.facing<0,255,false);
+  int goalX=int((10050-camera)*2),goalY=int((ReferenceMotion::nearFloor(10050,1230,40)-cameraY)*2);
+  if(goalX>-100&&goalX<SW+100){fill(r,goalX,goalY-160,7,160,80,55,100);fill(r,goalX+7,goalY-160,95,50,235,110,170);label(r,"FIM",goalX+15,goalY-148,3,255,255,255,0);}
+  fill(r,20,18,590,86,65,55,91);label(r,"FASE 4 - PREVIA DO MAPA",35,30,3,255,235,215,0);label(r,"B: PULAR   SIGA PARA A DIREITA",35,72,2,255,220,160,0);
+  fill(r,800,28,400,9,65,55,91);fill(r,800,28,400*board.x/ReferenceMotion::world,9,245,135,200);
+  if(board.recovery>0)label(r,"RETORNO AO ULTIMO PONTO",390,140,3,85,50,110,0);
+  if(board.done){fill(r,270,220,740,220,65,55,91);label(r,"PARABENS!",470,250,5,255,220,130,0);label(r,"PERCURSO CONCLUIDO",390,315,3,255,255,255,0);label(r,"A: REINICIAR   B: MENU",370,380,3,255,220,220,0);}
+ }
+};

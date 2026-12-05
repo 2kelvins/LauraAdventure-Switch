@@ -292,7 +292,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
 #include "trike_scene.h"
 #include "jetski_scene.h"
 #include "level3.h"
-#include "hoverboard_scene.h"
+#include "reference_scene.h"
 // Pause menu shared by both stages; warm colors echo the title screen.
 static SDL_Texture* pauseTextures[12]{};
 static void initPauseTextures(SDL_Renderer* r){
@@ -428,7 +428,7 @@ int main(int,char**){
  SDL_Texture* mom[6]{};for(int i=0;i<6;i++)mom[i]=loadMamae(*momFrames[i]);
  Level2 level2;
  Level3 level3;
- HoverboardScene hoverScene;
+ ReferenceScene hoverScene;
  enum class Stage { Village, Clouds, Beach, Hover };
  Stage stage=Stage::Village;
  SDL_Texture* titleTexture=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGB565,SDL_TEXTUREACCESS_STATIC,title_art_width,title_art_height);
@@ -493,7 +493,7 @@ int main(int,char**){
   if(audio){SDL_LockAudioDevice(audio);mix.trikeGain=0;SDL_UnlockAudioDevice(audio);}
  };
  auto startHover=[&](){
-  hoverScene=HoverboardScene{};stage=Stage::Hover;titleScreen=false;paused=false;pauseChoice=menuChoice=0;
+  hoverScene=ReferenceScene{};stage=Stage::Hover;titleScreen=false;paused=false;pauseChoice=menuChoice=0;
   if(audio){SDL_LockAudioDevice(audio);mix.trikeGain=0;SDL_UnlockAudioDevice(audio);}
   setMusic(3,true);
  };
@@ -514,7 +514,7 @@ int main(int,char**){
    titleTime+=dt;
    if(down&(HidNpadButton_A|HidNpadButton_B|HidNpadButton_Plus|HidNpadButton_X|HidNpadButton_Y)){
     if(down&HidNpadButton_X)startBeach();
-    else if((down&HidNpadButton_Y) && initHoverTextures(r))startHover();
+    else if((down&HidNpadButton_Y) && initReferenceTextures(r))startHover();
     else if(down&HidNpadButton_Y)continue;
     else{titleScreen=false;stage=Stage::Village;reset();}
     down=0; // Nao reutilizar Start como comando no mesmo quadro.
@@ -531,7 +531,7 @@ int main(int,char**){
    setMusic(musicTrack(),false,!paused && !stageFinished());
    down=0; // Do not let the same button also act on the game/menu.
   }
-  if(paused && (down&HidNpadButton_X) && initHoverTextures(r)){startHover();down=0;}
+  if(paused && (down&HidNpadButton_X) && initReferenceTextures(r)){startHover();down=0;}
   if(paused){
    if(down&HidNpadButton_Up)pauseChoice=(pauseChoice+3)%4;
    if(down&HidNpadButton_Down)pauseChoice=(pauseChoice+1)%4;
@@ -581,7 +581,7 @@ int main(int,char**){
      d.update(dt,0,d.time);
      if(down&(HidNpadButton_Up|HidNpadButton_Down))menuChoice=1-menuChoice;
      if(d.victory>1 && (down&(HidNpadButton_A|HidNpadButton_B))){
-      if(menuChoice==0)startBeach();else if(initHoverTextures(r)){startHover();continue;}
+      if(menuChoice==0)startBeach();else if(initReferenceTextures(r)){startHover();continue;}
      }
     }else if(d.active){
      bool wasReady=d.transition>=1.1f;
@@ -758,6 +758,7 @@ int main(int,char**){
  if(audio)SDL_CloseAudioDevice(audio);for(auto&t:pauseTextures)if(t)SDL_DestroyTexture(t);for(auto&t:completeTextures)if(t)SDL_DestroyTexture(t);for(auto&t:terrainTextures)if(t)SDL_DestroyTexture(t);if(titleTexture)SDL_DestroyTexture(titleTexture);for(auto&t:mom)if(t)SDL_DestroyTexture(t);for(auto&t:anim)SDL_DestroyTexture(t);for(auto* texture:danceTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:trikeTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:jetskiTextures)if(texture)SDL_DestroyTexture(texture);
+ for(auto* texture:referenceChunks)if(texture)SDL_DestroyTexture(texture);
  if(hoverLoopTexture)SDL_DestroyTexture(hoverLoopTexture);
  for(auto* texture:hoverWheels)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:hoverTextures)if(texture)SDL_DestroyTexture(texture);
