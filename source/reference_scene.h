@@ -8,9 +8,9 @@ static bool initReferenceTextures(SDL_Renderer* r){
  for(int cy=0;cy<5;++cy)for(int cx=0;cx<20;++cx){
   int id=cy*20+cx;if(referenceChunks[id])continue;
   auto* s=SDL_CreateRGBSurfaceWithFormat(0,512,256,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return false;
-  Uint32 colors[256]{};for(unsigned i=0;i<sizeof(referencePalette)/sizeof(referencePalette[0]);++i)colors[i]=SDL_MapRGBA(s->format,referencePalette[i][0],referencePalette[i][1],referencePalette[i][2],255);
+  Uint32 colors[256]{};for(unsigned i=0;i<sizeof(referencePalette)/sizeof(referencePalette[0]);++i)colors[i]=SDL_MapRGBA(s->format,referencePalette[i][0],referencePalette[i][1],referencePalette[i][2],(referencePalette[i][0]==0&&referencePalette[i][1]==146&&referencePalette[i][2]==255)?0:255);
   for(int y=0;y<256;++y){auto* out=(Uint32*)((Uint8*)s->pixels+y*s->pitch);for(int x=0;x<512;++x){int mx=cx*512+x,my=cy*256+y,tile=referenceGrid[(my/16)*640+mx/16];out[x]=colors[referenceTiles[tile][(my%16)*16+mx%16]];}}
-  referenceChunks[id]=SDL_CreateTextureFromSurface(r,s);SDL_FreeSurface(s);if(!referenceChunks[id])return false;
+  referenceChunks[id]=SDL_CreateTextureFromSurface(r,s);SDL_FreeSurface(s);if(!referenceChunks[id])return false;SDL_SetTextureBlendMode(referenceChunks[id],SDL_BLENDMODE_BLEND);
  }
  return true;
 }
@@ -26,10 +26,25 @@ struct ReferenceScene {
   cameraY+=(ty-cameraY)*std::min(1.f,dt*8);
  }
  void render(SDL_Renderer* r,float axis)const{
-  fill(r,0,0,SW,SH,0,151,255);
+  // Low-cost layered tropical landscape, independent of collision geometry.
+  for(int y=0;y<SH;y+=12){float t=float(y)/SH;fill(r,0,y,SW,12,int(85+94*t),int(175+51*t),int(238-8*t));}
+  auto disk=[&](int x,int y,int radius,int red,int green,int blue){for(int dy=-radius;dy<=radius;dy+=2){int w=int(std::sqrt(float(radius*radius-dy*dy)));fill(r,x-w,y+dy,w*2+1,2,red,green,blue);}};
+  disk(1050-int(camera*.015f),115,42,255,236,174);
+  for(int i=0;i<7;++i){int x=int(i*280-camera*.10f-board.clock*3)%1900;if(x<0)x+=1900;x-=250;int y=80+(i*47)%180-int(cameraY*.025f);disk(x,y,22,239,249,250);disk(x+28,y-9,32,239,249,250);disk(x+62,y,23,239,249,250);}
+  for(int layer=0;layer<3;++layer)for(int x=0;x<SW;x+=12){
+   float wx=x+camera*(.12f+layer*.10f);int top=int(340+layer*90+60*std::sin(wx*.005f+layer)+30*std::sin(wx*.011f)-cameraY*.035f);
+   fill(r,x,top,12,SH-top,95-layer*17,178-layer*12,173-layer*19);
+  }
   int x0=std::clamp(int(camera/512),0,19),x1=std::clamp(int((camera+640)/512),0,19);
   int y0=std::clamp(int(cameraY/256),0,4),y1=std::clamp(int((cameraY+360)/256),0,4);
   for(int y=y0;y<=y1;++y)for(int x=x0;x<=x1;++x){SDL_Rect dst{int((x*512-camera)*2),int((y*256-cameraY)*2),1024,512};SDL_RenderCopy(r,referenceChunks[y*20+x],nullptr,&dst);}
+  // Round wooden segments and rope links follow the exact spring displacement used by physics.
+  for(int b=0;b<2;++b){float start=ReferenceMotion::bridgeStart[b];if(start>camera+670||ReferenceMotion::bridgeEnd[b]<camera-30)continue;
+   for(int j=0;j<27;++j){float wx=start+j*8;int sx=int((wx-camera)*2),sy=int((board.surface(wx,0)-cameraY)*2);
+    if(j<26){int ny=int((board.surface(wx+8,0)-cameraY)*2);line(r,sx,sy+12,sx+16,ny+12,92,53,35);line(r,sx,sy+5,sx+16,ny+5,210,165,91);}
+    disk(sx,sy+9,10,96,53,32);disk(sx,sy+8,8,182,116,55);disk(sx-1,sy+7,4,223,166,88);
+   }
+  }
   for(float x:ReferenceMotion::pads){if(x<camera-70||x>camera+710)continue;int c=ReferenceMotion::column(x);for(int k=0;k<referenceFloors[c][0];++k){float y=ReferenceMotion::floorY(x,k);int sx=int((x-camera)*2),sy=int((y-cameraY)*2);fill(r,sx-45,sy-5,90,6,255,190,70);for(int j=-1;j<=1;++j){line(r,sx+j*27-8,sy-22,sx+j*27+4,sy-14,255,220,110);line(r,sx+j*27+4,sy-14,sx+j*27-8,sy-6,255,220,110);}}}
   for(float x:ReferenceMotion::springs){if(x<camera-50||x>camera+690)continue;int c=ReferenceMotion::column(x);for(int k=0;k<referenceFloors[c][0];++k){int sx=int((x-camera)*2),sy=int((ReferenceMotion::floorY(x,k)-cameraY)*2);fill(r,sx-20,sy-5,40,5,85,55,110);fill(r,sx-24,sy-24,48,7,235,110,170);line(r,sx-15,sy-8,sx+15,sy-17,255,220,90);}}
   auto rider=[&](int f,float x,float feet,float rotation,bool flip,int alpha,bool ghost){
@@ -47,7 +62,7 @@ struct ReferenceScene {
   int f=board.frame(axis);rider(f,board.x,board.feet,board.rotation,board.pathId<0&&board.facing<0,255,false);
   int goalX=int((10050-camera)*2),goalY=int((ReferenceMotion::nearFloor(10050,1230,40)-cameraY)*2);
   if(goalX>-100&&goalX<SW+100){fill(r,goalX,goalY-160,7,160,80,55,100);fill(r,goalX+7,goalY-160,95,50,235,110,170);label(r,"FIM",goalX+15,goalY-148,3,255,255,255,0);}
-  fill(r,20,18,590,86,65,55,91);label(r,"FASE 4 - PREVIA DO MAPA",35,30,3,255,235,215,0);label(r,"B: PULAR   SIGA PARA A DIREITA",35,72,2,255,220,160,0);
+  fill(r,20,18,590,86,65,55,91);label(r,"FASE 4 - VENTO A FAVOR",35,30,3,255,235,215,0);label(r,"B: PULAR   SIGA PARA A DIREITA",35,72,2,255,220,160,0);
   fill(r,800,28,400,9,65,55,91);fill(r,800,28,400*board.x/ReferenceMotion::world,9,245,135,200);
   if(board.recovery>0)label(r,"RETORNO AO ULTIMO PONTO",390,140,3,85,50,110,0);
   if(board.done){fill(r,270,220,740,220,65,55,91);label(r,"PARABENS!",470,250,5,255,220,130,0);label(r,"PERCURSO CONCLUIDO",390,315,3,255,255,255,0);label(r,"A: REINICIAR   B: MENU",370,380,3,255,220,220,0);}

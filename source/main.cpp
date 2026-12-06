@@ -13,6 +13,7 @@
 #include "lauras_theme.h"
 #include "sunny_cordeirinho.h"
 #include "dance_starlight.h"
+#include "hover_sunrise.h"
 #include "lauras_sunset.h"
 #include "lauras_cloud_hop.h"
 #include "title_art.h"
@@ -32,9 +33,9 @@ static void audioCallback(void* p, Uint8* stream,int len) {
   if(m.musicRunning){
    ++m.transportFrames;
    // 0: titulo; 1: fase 1; 2: fase 2 (Laura's Cloud Hop).
-   const int8_t* track=m.musicTrack==4?dance_starlight_pcm:m.musicTrack==3?sunny_cordeirinho_pcm:m.musicTrack==0?lauras_sunset_pcm:
+   const int8_t* track=m.musicTrack==5?hover_sunrise_pcm:m.musicTrack==4?dance_starlight_pcm:m.musicTrack==3?sunny_cordeirinho_pcm:m.musicTrack==0?lauras_sunset_pcm:
       (m.musicTrack==2?lauras_cloud_hop_pcm:lauras_theme_pcm);
-   const int count=m.musicTrack==4?dance_starlight_count:m.musicTrack==3?sunny_cordeirinho_count:m.musicTrack==0?lauras_sunset_count:
+   const int count=m.musicTrack==5?hover_sunrise_count:m.musicTrack==4?dance_starlight_count:m.musicTrack==3?sunny_cordeirinho_count:m.musicTrack==0?lauras_sunset_count:
       (m.musicTrack==2?lauras_cloud_hop_count:lauras_theme_count);
    if(count>1){
     int idx=(m.musicPos/2)%count;
@@ -495,9 +496,9 @@ int main(int,char**){
  auto startHover=[&](){
   hoverScene=ReferenceScene{};stage=Stage::Hover;titleScreen=false;paused=false;pauseChoice=menuChoice=0;
   if(audio){SDL_LockAudioDevice(audio);mix.trikeGain=0;SDL_UnlockAudioDevice(audio);}
-  setMusic(3,true);
+  setMusic(5,true);
  };
- auto musicTrack=[&](){return stage==Stage::Beach?(level3.dance.active && level3.dance.transition>=1.1f?4:level3.clock<Level3::exitJump?2:3):stage==Stage::Hover?3:stage==Stage::Clouds?2:1;};
+ auto musicTrack=[&](){return stage==Stage::Beach?(level3.dance.active && level3.dance.transition>=1.1f?4:level3.clock<Level3::exitJump?2:3):stage==Stage::Hover?5:stage==Stage::Clouds?2:1;};
  auto stageFinished=[&](){
   if(stage==Stage::Beach)return level3.finished;
   if(stage==Stage::Hover)return hoverScene.board.done;
@@ -566,7 +567,7 @@ int main(int,char**){
     }else{
      hoverScene.update(dt,axis,(down&HidNpadButton_B)!=0);
      if(hoverScene.board.jumped||hoverScene.board.sprang)play(audio,mix,laura_jump,laura_jump_count,.65f);
-     if(hoverScene.board.done){setMusic(3,false,false);play(audio,mix,sfx_complete,sfx_complete_count,.8f);}
+     if(hoverScene.board.done){setMusic(5,false,false);play(audio,mix,sfx_complete,sfx_complete_count,.8f);}
     }
    }
    hoverScene.render(r,axis);
