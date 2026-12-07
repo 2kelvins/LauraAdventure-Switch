@@ -1,4 +1,4 @@
-# Stage 4 — v1.8.2
+# Stage 4 — v1.8.3
 
 Base verified on desenvolvimento: 3f3d52a6fefc24c323742da88124844d0349a268
 (v1.8.1/build 102). The user approved the local preview and requested one commit plus the existing
@@ -23,7 +23,7 @@ rider; the valid entrance is a narrow track-height gate, in either direction.
 Existing guided S curves also work in reverse. Two visible rock piles seal only
 the unsafe lower loop opening; the upper loop route stays open.
 
-One patrolling crab is on the straight at x1510, clear of the ramp/loop entry.
+Eleven patrolling crabs use explicit floor layers, away from ramp/loop entries.
 Stomp: squash, pop and short bounce. Ordinary side hit: brief tint, knockback and
 invulnerability. Boost: unchanged rider speed, original synthetic yelp, spinning
 scaled throw. Throw depth alternates across stage retries, so a single enemy can
@@ -57,3 +57,28 @@ Physical Switch validation remains for the user. The subsequent GitHub Actions
 run validates the NRO build.
 
 The optional rewarded upper route and extra collision-layer routes are deferred.
+
+## Follow-up to build 103 (IMG_1312.mp4)
+
+Reproduced grassy incline stalls at x5712 going right and x5024 going left.
+Filtered floor samples differing by 10-16 pixels were not interpolated, so
+continuous slopes became abrupt steps. Interpolate these adjacent samples and
+scale the per-substep uphill allowance by actual horizontal travel during boost.
+The tall-step, external loop-wall and quarter-pipe rules remain in effect.
+
+The first seven crabs patrol explicit floor layers at x1510, 3230, 4630, 5920, 6480,
+8050 and 9550. Tests cover patrol bounds/support plus the full route with enemies.
+New no-jump regression checks climb both approaches at normal/boost speed at
+30/60/120 FPS. Existing contact/route suites pass. The native preview was reviewed before publication. Physical Switch validation
+remains for the user.
+
+### Additional enemy/damage review
+
+Eleven crabs total; added x420 (first pre-boost challenge), x2460 (raised platform),
+x3560 (upper approach) and x8670 (lower route). Patrols respect floor continuity.
+Side damage retains the facing toward the enemy while sliding backward at 280
+units/s, overrides input for 0.32s, uses original brake sprite 06_freando_02,
+flashes red for 0.16s and retains 0.85s immunity. Stomp/boost behavior unchanged.
+Damage reaction tests run from both directions at 30/60/120 FPS; full-route
+script now jumps visible enemies without boost, rather than walking into them.
+All contact and full-route tests pass. Publication authorized by the user; future commits do not require separate approval.

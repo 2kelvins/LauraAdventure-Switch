@@ -7,6 +7,7 @@ struct ReferenceMotion {
  static constexpr float world=10240, height=1280, normalSpeed=375, boostSpeed=1250, gravity=715, pi=3.14159265f;
  struct Point{float x,y;};
  float x=80,feet=962,vx=0,vy=0,clock=0,boost=0,wheelAngle=0,rotation=0,recovery=0;
+ float damageTime=0;
  float launchLock=0,springCooldown=0,controlLock=0,turnTime=0;
  bool manualJump=false;int heldPose=1,rampId=-1,pathDirection=1;
  float rampDistance=0,rampSpeed=0;
@@ -84,7 +85,9 @@ struct ReferenceMotion {
  static int column(float px){return std::clamp(int(px/8),0,1279);}
  static float floorY(float px,int i){
   int c=column(px);float y=sample(c,i);
-  if(c<1279){float best=20,target=y;for(int k=0;k<referenceFloors[c+1][0];++k){float yy=sample(c+1,k),d=std::abs(yy-y);if(d<best){best=d;target=(d<=9||rampColumn(px))?yy:y;}}
+  // Adjacent slope samples include up to 16 px of grass-edge quantization.
+  // Interpolate those continuously; taller ledges still remain solid steps.
+  if(c<1279){float best=20,target=y;for(int k=0;k<referenceFloors[c+1][0];++k){float yy=sample(c+1,k),d=std::abs(yy-y);if(d<best){best=d;target=(d<=16||rampColumn(px))?yy:y;}}
    y+=(target-y)*(px/8-c);
   }
   return y;
@@ -114,6 +117,7 @@ struct ReferenceMotion {
  }
  void step(float dt,float axis,bool jump,bool held){
   boosted=jumped=sprang=false;if(done||dt<=0)return;dt=std::min(dt,1.f/30);clock+=dt;recovery=std::max(0.f,recovery-dt);pathCooldown=std::max(0.f,pathCooldown-dt);
+  damageTime=std::max(0.f,damageTime-dt);
   controlLock=std::max(0.f,controlLock-dt);turnTime=std::max(0.f,turnTime-dt);
   launchLock=std::max(0.f,launchLock-dt);springCooldown=std::max(0.f,springCooldown-dt);
   animateBridges(dt);
@@ -129,14 +133,17 @@ struct ReferenceMotion {
    return;
   }
   boost=std::max(0.f,boost-dt);if(std::abs(axis)<.16f)axis=0;
-  if(jump&&grounded){grounded=false;vy=-420;jumped=true;manualJump=true;}
+  if(jump&&grounded&&damageTime==0){grounded=false;vy=-420;jumped=true;manualJump=true;}
   float oldX=x,oldY=feet;float beforeVy=vy;
   if(axis&&controlLock==0)vx=approach(vx,axis*(boost>0?boostSpeed:normalSpeed),(axis*vx<0?1400.f:900.f)*dt);
   else if(boost==0&&controlLock==0)vx=approach(vx,0,(grounded?330.f:70.f)*dt);
   x=std::clamp(x+vx*dt,24.f,world-30);
   if(grounded){
    float y=support(x,oldY,38);
-   if(y>=0&&y<oldY-(rampColumn(x)?20:7)){x=oldX;vx=0;}
+   // A continuous slope may rise more per substep during boost.
+   // Keep a fixed ledge allowance at low speed, scaled only by actual travel.
+   float climbLimit=rampColumn(x)?20.f:std::max(7.f,2.f*std::abs(x-oldX)+.01f);
+   if(y>=0&&y<oldY-climbLimit){x=oldX;vx=0;}
    else if(y>=0){feet=y;
     // Orient the board to the same surface used for contact, including quarter pipes.
     float behind=support(x-20,feet,24),ahead=support(x+20,feet,24);
@@ -165,7 +172,7 @@ struct ReferenceMotion {
    // A final safety contact is inside the map; never drop out or restart the stage.
    if(feet>height-24){feet=height-24;vy=0;grounded=true;}
   }
-  if(std::abs(vx)>20)facing=vx<0?-1:1;
+  if(damageTime==0&&std::abs(vx)>20)facing=vx<0?-1:1;
   fast=std::abs(vx)>(fast?450:495);wheelAngle=std::fmod(wheelAngle+(x-oldX)*19,360.f);
   bool pad=false;for(float p:pads)pad=pad||std::abs(x-p)<48;
   if(!pad)padReady=true;
@@ -210,7 +217,8 @@ struct ReferenceMotion {
   if(x>10030&&grounded){done=true;vx=0;fast=false;}
  }
  int frame(float axis)const{
-  (void)axis;if(turnTime>0)return 10+std::min(3,int((.24f-turnTime)/.06f));
+  (void)axis;if(damageTime>0)return 5; // 06_freando_02: recoil keeps facing the impact.
+  if(turnTime>0)return 10+std::min(3,int((.24f-turnTime)/.06f));
   if(std::abs(vx)<16&&rampId<0&&pathId<0)return heldPose;
   return fast?3:9;
  }
