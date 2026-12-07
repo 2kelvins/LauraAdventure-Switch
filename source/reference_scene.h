@@ -1,10 +1,20 @@
 #pragma once
 #include "hoverboard_scene.h"
 #include "reference_motion.h"
+#include "reference_enemies.h"
 #include "reference_map_generated.h"
+static SDL_Texture* referenceCrab=nullptr;
 static SDL_Texture* referenceChunks[100]{};
 static bool initReferenceTextures(SDL_Renderer* r){
  if(!initHoverTextures(r))return false;
+ if(!referenceCrab){
+  auto* s=SDL_CreateRGBSurfaceWithFormat(0,64,40,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return false;SDL_FillRect(s,nullptr,0);
+  auto rect=[&](int x,int y,int w,int h,int red,int g,int b){SDL_Rect box{x,y,w,h};SDL_FillRect(s,&box,SDL_MapRGBA(s->format,red,g,b,255));};
+  for(int side:{0,1}){int xx=side?45:5;rect(xx,24,14,5,73,39,57);rect(xx+(side?8:0),28,6,8,73,39,57);rect(side?48:0,6,16,14,93,40,58);rect(side?50:2,6,12,9,245,98,111);rect(side?52:4,4,4,7,255,172,127);}
+  rect(14,14,36,20,73,39,57);rect(17,15,30,15,224,70,94);rect(20,16,24,5,255,136,132);
+  for(int x:{22,36}){rect(x,6,7,13,73,39,57);rect(x,7,6,8,255,248,223);rect(x+2,9,3,5,50,35,62);}
+  rect(26,25,12,3,83,36,65);referenceCrab=SDL_CreateTextureFromSurface(r,s);SDL_FreeSurface(s);if(!referenceCrab)return false;SDL_SetTextureBlendMode(referenceCrab,SDL_BLENDMODE_BLEND);
+ }
  for(int cy=0;cy<5;++cy)for(int cx=0;cx<20;++cx){
   int id=cy*20+cx;if(referenceChunks[id])continue;
   auto* s=SDL_CreateRGBSurfaceWithFormat(0,512,256,32,SDL_PIXELFORMAT_RGBA8888);if(!s)return false;
@@ -15,15 +25,21 @@ static bool initReferenceTextures(SDL_Renderer* r){
  return true;
 }
 struct ReferenceScene {
- ReferenceMotion board;HoverTrail trail;float camera=0,cameraY=700,boostAmount=0;
- void update(float dt,float axis,bool jump){
-  float previous=board.recovery;board.tick(dt,axis,jump);if(board.recovery>previous)trail.clear();
-  int f=board.frame(axis);trail.add(board.x,board.feet,board.rotation,board.clock,f,board.pathId<0&&board.facing<0);
+ ReferenceMotion board;ReferenceEnemies enemies;HoverTrail trail;float camera=0,cameraY=700,boostAmount=0,cameraLead=0;
+ void update(float dt,float axis,bool jump,bool held=true){
+  float previous=board.recovery,oldX=board.x,oldFeet=board.feet;board.tick(dt,axis,jump,held);enemies.update(dt,board,oldX,oldFeet);if(board.recovery>previous)trail.clear();
+  int f=board.frame(axis);trail.add(board.x,board.feet,board.rotation,board.clock,f,board.facing<0);
   boostAmount+=(float(board.fast)-boostAmount)*std::min(1.f,dt*14);
-  float target=std::clamp(board.x-320.f+(board.pathId>=0?0:board.vx*.10f),0.f,ReferenceMotion::world-640);
+  cameraLead+=(std::clamp(board.vx*.16f,-190.f,190.f)-cameraLead)*std::min(1.f,dt*3);
+  float target=std::clamp(board.x-320.f+(board.pathId>=0?0:cameraLead),0.f,ReferenceMotion::world-640);
   camera+=(target-camera)*std::min(1.f,dt*8);
-  float ty=std::clamp(board.feet-250.f,0.f,ReferenceMotion::height-360);
-  cameraY+=(ty-cameraY)*std::min(1.f,dt*8);
+  camera=std::clamp(camera,std::clamp(board.x-530.f,0.f,ReferenceMotion::world-640),std::clamp(board.x-110.f,0.f,ReferenceMotion::world-640));
+  float relative=board.feet-cameraY;
+  float ty=cameraY;if(relative<180)ty=board.feet-200;else if(relative>290)ty=board.feet-290;
+  else if(board.grounded)ty=board.feet-250;
+  ty=std::clamp(ty,0.f,ReferenceMotion::height-360);
+  cameraY+=(ty-cameraY)*std::min(1.f,dt*(board.grounded?3:8));
+  cameraY=std::clamp(cameraY,std::clamp(board.feet-310.f,0.f,920.f),std::clamp(board.feet-110.f,0.f,920.f));
  }
  void render(SDL_Renderer* r,float axis)const{
   // Low-cost layered tropical landscape, independent of collision geometry.
@@ -47,10 +63,30 @@ struct ReferenceScene {
   }
   for(float x:ReferenceMotion::pads){if(x<camera-70||x>camera+710)continue;int c=ReferenceMotion::column(x);for(int k=0;k<referenceFloors[c][0];++k){float y=ReferenceMotion::floorY(x,k);int sx=int((x-camera)*2),sy=int((y-cameraY)*2);fill(r,sx-45,sy-5,90,6,255,190,70);for(int j=-1;j<=1;++j){line(r,sx+j*27-8,sy-22,sx+j*27+4,sy-14,255,220,110);line(r,sx+j*27+4,sy-14,sx+j*27-8,sy-6,255,220,110);}}}
   for(float x:ReferenceMotion::springs){if(x<camera-50||x>camera+690)continue;int c=ReferenceMotion::column(x);for(int k=0;k<referenceFloors[c][0];++k){int sx=int((x-camera)*2),sy=int((ReferenceMotion::floorY(x,k)-cameraY)*2);fill(r,sx-20,sy-5,40,5,85,55,110);fill(r,sx-24,sy-24,48,7,235,110,170);line(r,sx-15,sy-8,sx+15,sy-17,255,220,90);}}
+  for(auto rock:ReferenceMotion::rocks){int sx=int((rock.x-camera)*2),sy=int((rock.y-cameraY)*2),w=int(rock.w*2),h=int(rock.h*2);if(sx+w<0||sx>SW)continue;
+   for(int layer=0;layer<3;++layer){int yy=sy+layer*h/3,hh=h/3+4;
+    fill(r,sx+8,yy,w-16,hh,76,70,88);fill(r,sx,yy+14,w,hh-28,76,70,88);
+    fill(r,sx+13,yy+5,w-26,hh-12,117+layer*7,105+layer*6,121+layer*5);
+    fill(r,sx+17,yy+8,w-40,9,172,155,161);line(r,sx+20,yy+35,sx+w-20,yy+54,79,70,87);
+   }
+  }
+  {int sx=int((ReferenceMotion::sideSpringX-camera)*2),sy=int((ReferenceMotion::sideSpringY-cameraY)*2);
+   fill(r,sx+22,sy-66,12,66,75,62,90);fill(r,sx,sy-60,9,56,244,114,166);
+   for(int k=0;k<4;++k){line(r,sx+9,sy-53+k*12,sx+25,sy-47+k*12,255,222,100);line(r,sx+25,sy-47+k*12,sx+9,sy-41+k*12,255,222,100);}
+  }
+  auto drawEnemies=[&](bool front){for(const auto& e:enemies.crabs){bool inFront=e.state==2&&e.front;if(front!=inFront||(e.age>1.7f&&e.state==2))continue;
+   float scale=ReferenceEnemies::scale(e);int w=int(64*scale),h=int((e.state==1?10:40)*scale);int sx=int((e.x-camera)*2),sy=int((e.y-cameraY)*2);
+   if(sx+w<0||sx-w>SW)continue;
+   SDL_Rect dst{sx-w/2,sy-h,w,h};
+   SDL_SetTextureAlphaMod(referenceCrab,e.state==2?Uint8(255*std::max(0.f,1-e.age/1.8f)):255);
+   SDL_RenderCopyEx(r,referenceCrab,nullptr,&dst,e.state==2?e.age*900:0,nullptr,SDL_FLIP_NONE);
+   if(e.state&&e.age<.28f)for(int j=0;j<8;++j){float a=j*ReferenceMotion::pi/4;int rad=int(15+e.age*130);fill(r,sx+int(std::cos(a)*rad),sy-15+int(std::sin(a)*rad),5,5,255,235,145);}
+  }SDL_SetTextureAlphaMod(referenceCrab,255);};
+  drawEnemies(false);
   auto rider=[&](int f,float x,float feet,float rotation,bool flip,int alpha,bool ghost){
    constexpr float scale=.57f;int px=flip?190-hoverPivot[f][0]:hoverPivot[f][0];SDL_Point pivot{int(px*scale),int(hoverPivot[f][1]*scale)};
    SDL_Rect dst{int((x-camera)*2)-pivot.x,int((feet-cameraY)*2)-pivot.y,int(190*scale),int(200*scale)};
-   SDL_SetTextureColorMod(hoverTextures[f],ghost?235:255,ghost?110:255,ghost?245:255);SDL_SetTextureAlphaMod(hoverTextures[f],Uint8(alpha));
+   SDL_SetTextureColorMod(hoverTextures[f],ghost?235:255,ghost?110:enemies.flash>0?120:255,ghost?245:enemies.flash>0?120:255);SDL_SetTextureAlphaMod(hoverTextures[f],Uint8(alpha));
    SDL_RenderCopyEx(r,hoverTextures[f],nullptr,&dst,rotation,&pivot,flip?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
    SDL_SetTextureColorMod(hoverTextures[f],255,255,255);SDL_SetTextureAlphaMod(hoverTextures[f],255);
    if(!ghost&&f<10){float hx=(flip?190-hoverHub[f][0]:hoverHub[f][0])-px,hy=hoverHub[f][1]-hoverPivot[f][1],a=rotation*ReferenceMotion::pi/180;
@@ -59,7 +95,8 @@ struct ReferenceScene {
    }
   };
   for(int i=4;i>=1;--i){auto* h=trail.atAge(board.clock,i*.04f);if(h&&boostAmount>.02f)rider(h->frame,h->x,h->y,h->rotation,h->flip,int(boostAmount*(78-i*13)),true);}
-  int f=board.frame(axis);rider(f,board.x,board.feet,board.rotation,board.pathId<0&&board.facing<0,255,false);
+  int f=board.frame(axis);rider(f,board.x,board.feet,board.rotation,board.facing<0,255,false);
+  drawEnemies(true);
   int goalX=int((10050-camera)*2),goalY=int((ReferenceMotion::nearFloor(10050,1230,40)-cameraY)*2);
   if(goalX>-100&&goalX<SW+100){fill(r,goalX,goalY-160,7,160,80,55,100);fill(r,goalX+7,goalY-160,95,50,235,110,170);label(r,"FIM",goalX+15,goalY-148,3,255,255,255,0);}
   fill(r,20,18,590,86,65,55,91);label(r,"FASE 4 - VENTO A FAVOR",35,30,3,255,235,215,0);label(r,"B: PULAR   SIGA PARA A DIREITA",35,72,2,255,220,160,0);

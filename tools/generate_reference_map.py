@@ -1,5 +1,5 @@
 """Embed the supplied indexed PNG as deduplicated 16x16 tiles (stdlib only)."""
-import struct,zlib
+import struct,zlib,json
 from pathlib import Path
 p=Path('assets/reference/stage4-layout.png').read_bytes();at=8;packed=b'';pal=[]
 while at<len(p):
@@ -19,6 +19,23 @@ for y in range(h):
    q=a+b-c;ds=[abs(q-a),abs(q-b),abs(q-c)];row[x]=(row[x]+[a,b,c][ds.index(min(ds))])&255
   else:assert f==0
  rows.append(row);prev=row
+# Continue the existing soil below its cut-off edge. Keep sky openings above
+# the terrain, the loop aperture and the bridge/waterfall gaps unchanged.
+# Collision remains authored independently; this is purely visual padding.
+floors=json.loads(Path('assets/reference/stage4-collision.json').read_text())
+sky=pal.index((0,146,255))
+original=[bytes(row) for row in rows]
+for x in range(w):
+ if 1088<=x<1280 or 2624<=x<2816:continue
+ lowest=max(floors[x//8]);start=min(h,int(lowest)+20)
+ bottom=next((y for y in range(h-1,start-1,-1) if original[y][x]!=sky),None)
+ if bottom is None or bottom==h-1:continue
+ strip=[original[max(0,bottom-31)+i][x] for i in range(16)]
+ if sky in strip:strip=[original[992+i][64+x%16] for i in range(16)]
+ for y in range(bottom+1,h):rows[y][x]=strip[(y-bottom-1)%16]
+assert rows[1200][300]!=sky, 'Soil extension missing'
+assert rows[615][5504]==sky, 'Loop opening must remain transparent'
+assert rows[1000][1184]==sky, 'Bridge gap must remain open'
 index={};tiles=[];grid=[]
 for y in range(0,h,16):
  for x in range(0,w,16):

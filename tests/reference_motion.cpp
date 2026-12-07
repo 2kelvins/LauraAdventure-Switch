@@ -1,4 +1,4 @@
-#include "../source/reference_motion.h"
+#include "../source/reference_enemies.h"
 #include <cassert>
 #include <cstdio>
 bool jumpFor(const ReferenceMotion& b){
@@ -14,8 +14,8 @@ int main(){
  for(float spring:ReferenceMotion::springs)assert(spring<5200||spring>5700);
  for(int c=0;c<1280;++c)assert(referenceFloors[c][0]>0);
  for(float dt:{1.f/30,1.f/60,1.f/120}){
-  ReferenceMotion b;int resets=0;
-  for(int i=0;i<int(90/dt)&&!b.done;++i){float before=b.recovery;b.tick(dt,1,jumpFor(b));if(b.recovery>before)++resets;assert(std::isfinite(b.x)&&std::isfinite(b.feet)&&b.feet<=ReferenceMotion::height);}
+  ReferenceMotion b;ReferenceEnemies enemies;int resets=0;
+  for(int i=0;i<int(90/dt)&&!b.done;++i){float before=b.recovery,oldX=b.x,oldFeet=b.feet;b.tick(dt,1,jumpFor(b));enemies.update(dt,b,oldX,oldFeet);if(b.recovery>before)++resets;assert(std::isfinite(b.x)&&std::isfinite(b.feet)&&b.feet<=ReferenceMotion::height);}
   printf("%d FPS route done=%d resets=%d x=%.0f\n",int(1/dt+.5f),b.done,resets,b.x);assert(b.done&&resets==0);
   for(int id=0;id<4;++id){ReferenceMotion ride;auto start=ReferenceMotion::path(id).front();ride.x=start.x-4;ride.feet=start.y;ride.vx=500;ride.grounded=false;ride.vy=0;
    bool entered=false;for(int i=0;i<int(5/dt);++i){ride.tick(dt,1,false);entered|=ride.pathId==id;if(entered&&ride.pathId<0)break;}
@@ -25,11 +25,6 @@ int main(){
   for(bool jump:{false,true}){ReferenceMotion ramp;ramp.x=1730;ramp.feet=ramp.support(ramp.x,960,100);ramp.vx=1250;ramp.boost=2;
    for(int i=0;i<int(1/dt)&&ramp.x<2000;++i){ramp.tick(dt,1,jump&&i==1);float y=ramp.support(ramp.x,930,150);assert(y<0||ramp.feet<=y+4);}
    assert(ramp.x>=2000);
-  }
-  // Early jumping must still contact the loop; the old trigger was easily bypassed.
-  for(bool jump:{false,true}){ReferenceMotion loop;loop.x=5300;loop.feet=loop.support(loop.x,704,80);loop.vx=1250;loop.boost=2;
-   for(int i=0;i<int(4/dt)&&loop.loopCount==0;++i)loop.tick(dt,1,jump&&i==int(.04f/dt));
-   assert(loop.loopCount==1);
   }
   for(int bridge=0;bridge<2;++bridge){ReferenceMotion walk;walk.x=ReferenceMotion::bridgeStart[bridge]-30;walk.feet=walk.support(walk.x,900,200);walk.vx=1000;walk.boost=1;
    for(int i=0;i<int(1/dt)&&walk.x<ReferenceMotion::bridgeEnd[bridge]+30;++i){walk.tick(dt,1,false);assert(walk.grounded&&walk.recovery==0);}

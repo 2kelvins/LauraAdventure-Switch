@@ -14,6 +14,7 @@
 #include "sunny_cordeirinho.h"
 #include "dance_starlight.h"
 #include "hover_sunrise.h"
+#include "hover_sounds.h"
 #include "lauras_sunset.h"
 #include "lauras_cloud_hop.h"
 #include "title_art.h"
@@ -565,7 +566,9 @@ int main(int,char**){
      if(down&HidNpadButton_A)startHover();
      else if(down&HidNpadButton_B){goTitle();continue;}
     }else{
-     hoverScene.update(dt,axis,(down&HidNpadButton_B)!=0);
+     hoverScene.update(dt,axis,(down&HidNpadButton_B)!=0,(held&HidNpadButton_B)!=0);
+     if(hoverScene.enemies.scream)play(audio,mix,hover_yelp,hover_yelp_count,.7f);
+     if(hoverScene.enemies.pop)play(audio,mix,hover_pop,hover_pop_count,.7f);
      if(hoverScene.board.jumped||hoverScene.board.sprang)play(audio,mix,laura_jump,laura_jump_count,.65f);
      if(hoverScene.board.done){setMusic(5,false,false);play(audio,mix,sfx_complete,sfx_complete_count,.8f);}
     }
@@ -760,6 +763,7 @@ int main(int,char**){
  for(auto* texture:trikeTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:jetskiTextures)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:referenceChunks)if(texture)SDL_DestroyTexture(texture);
+ if(referenceCrab)SDL_DestroyTexture(referenceCrab);
  if(hoverLoopTexture)SDL_DestroyTexture(hoverLoopTexture);
  for(auto* texture:hoverWheels)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:hoverTextures)if(texture)SDL_DestroyTexture(texture);
