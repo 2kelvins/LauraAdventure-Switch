@@ -1,84 +1,59 @@
-# Stage 4 — v1.8.3
+# Stage 4 — v1.8.4
 
-Base verified on desenvolvimento: 3f3d52a6fefc24c323742da88124844d0349a268
-(v1.8.1/build 102). The user approved the local preview and requested one commit plus the existing
-Switch workflow. Soil texture now extends below the cut-off terrain edge; bridge
-gaps, loop openings and physics are unchanged. The main branch is not involved.
+Base: desenvolvimento 744bd25a2aed9ca9d7f584bfb87299d234902bf0 (v1.8.3/build104).
+Only the hoverboard stage changes. User authorizes commits without a separate
+approval step. Main and the other stages are unchanged.
 
-The six reported videos were reviewed: IMG_1292/1293/1294/1295/1297/1299.mp4.
-Collision still uses the existing stage4-collision.json; no map redesign or
-sprite replacement. Terrain ripple filtering is separate from step/wall contact.
-Only main.cpp's Stage::Hover input/audio/render cleanup integration is changed.
+## Air and animation
 
-Quarter pipes now have distance-along-surface speed affected by slope gravity.
-Low entry speed rolls back; a fast exit converts speed to the lip's tangent.
-Landing adds a bounded downhill contribution (maximum 110 native units/s).
-Manual B release cuts only manual jumps. Springs and ramp take-offs retain their
-impulse. Board/body rotate together; airborne orientation relaxes near the apex.
+Ground boost remains 1250 native map units/s. Gravity is now 900 (was 715);
+manual jump descent uses 1200. Manual jump impulse stays -420, release cap -180.
+Air steering is 340 units/s² and never accelerates toward ground boost speed.
+Launch velocity above 800 eases toward 800 at 450 units/s²; no instant speed cut.
+Ramp tangent launch, manual B height, spring impulses and loop paths remain.
+Sonic 1 disassembly's separate air steering and jump-only release handling were
+studied as reference; these are original hoverboard tuning values, not a port.
+Reference: https://github.com/sonicretro/s1disasm/blob/AS/_incObj/01%20Sonic.asm
 
-Ground springs use a descending foot/cap sweep. The side spring at x3824 has a
-left active face and turns Laura on the same floor, using frames 11–14. A jump
-can clear it. Solid external loop walls recoil instead of capturing an airborne
-rider; the valid entrance is a narrow track-height gate, in either direction.
-Existing guided S curves also work in reverse. Two visible rock piles seal only
-the unsafe lower loop opening; the upper loop route stays open.
+Idle selects original 02_parado_02, wheels only. Braking uses frames 05/06;
+ordinary direction reversals use all four 11–14 turn frames (reverse order when
+turning back). Turn images already encode direction and are not mirrored again.
+Damage continues to use brake pose, brief red flash and knockback input lock.
 
-Eleven patrolling crabs use explicit floor layers, away from ramp/loop entries.
-Stomp: squash, pop and short bounce. Ordinary side hit: brief tint, knockback and
-invulnerability. Boost: unchanged rider speed, original synthetic yelp, spinning
-scaled throw. Throw depth alternates across stage retries, so a single enemy can
-show both directions. No external sound samples are used.
+## Boosts and springs
+
+Four ground pads at x1460, 5100, 7030 and 9260 replace the previous nine.
+Floor springs at x820, 3504, 3628 and 3968 follow GHZ Act 1 object positions.
+See assets/reference/ghz1-spring-reference.json for original coordinates and
+pinned object blob SHA. They are anchored to our existing collision floors;
+the original y808 spring cannot sit at its original height in this adaptation.
+A custom support spring at x4820 remains necessary to reach the loop track from
+the lower route with the shorter jump. The custom side spring at x3824 remains.
+Floor springs now occupy one explicit layer each, not every floor at that X.
+Yellow caps, dark outlines, visible coils and launch compression/rebound make
+them easier to distinguish. Their resting cap is the collision surface.
+
+The map, soil fill, grassy slope continuity, rocks sealing the unsafe underpass,
+bridges, camera, pink trail and eleven crabs are preserved.
 
 ## Native validation
 
 ```
-g++ -std=c++17 -O2 -Wall -Wextra tests/reference_motion.cpp -o /tmp/reference-test
-/tmp/reference-test
-g++ -std=c++17 -O2 -Wall -Wextra tests/reference_contacts.cpp -o /tmp/contact-test
-/tmp/contact-test
-python3 tests/beach_falls.py
-python3 tests/stage2_layout.py
+g++ -std=c++17 -O2 -Wall -Wextra tests/reference_contacts.cpp -o /tmp/contacts
+/tmp/contacts
+g++ -std=c++17 -O2 -Wall -Wextra tests/reference_motion.cpp -o /tmp/route
+/tmp/route
+g++ -std=c++17 -O2 -Wall -Wextra tests/reference_air_poses.cpp -o /tmp/air-poses
+/tmp/air-poses
 ```
 
-30/60/120 FPS coverage: full route from the beginning, zero recovery resets;
-bridge sag/contact/recovery; slow rollback; fast no-B launch with airtime/height;
-slope landing; step blocked without jump, cleared with jump; ground spring hit
-from above; side spring turnaround without vertical impulse; normal/reverse loop
-entry; solid wall boost recoil; underpass barrier; rotation rate stability;
-stationary held frame with moving wheel; short/held B jump; unchanged ramp/spring
-impulses when B is released; crab stomp/normal hit/boost and both depth directions.
-Manual jump heights measured about 49 (tap) and 123 (held) native units.
-
-The local preview uses the real ReferenceScene/ReferenceMotion through native SDL
-software rendering, not a mocked animation. Targeted scenarios are reset between
-clips; the final enemy close-ups are shown at 0.4x. Actual movement, textures and
-camera are shared with the game. Preview captions are test-only overlays.
-Physical Switch validation remains for the user. The subsequent GitHub Actions
-run validates the NRO build.
-
-The optional rewarded upper route and extra collision-layer routes are deferred.
-
-## Follow-up to build 103 (IMG_1312.mp4)
-
-Reproduced grassy incline stalls at x5712 going right and x5024 going left.
-Filtered floor samples differing by 10-16 pixels were not interpolated, so
-continuous slopes became abrupt steps. Interpolate these adjacent samples and
-scale the per-substep uphill allowance by actual horizontal travel during boost.
-The tall-step, external loop-wall and quarter-pipe rules remain in effect.
-
-The first seven crabs patrol explicit floor layers at x1510, 3230, 4630, 5920, 6480,
-8050 and 9550. Tests cover patrol bounds/support plus the full route with enemies.
-New no-jump regression checks climb both approaches at normal/boost speed at
-30/60/120 FPS. Existing contact/route suites pass. The native preview was reviewed before publication. Physical Switch validation
-remains for the user.
-
-### Additional enemy/damage review
-
-Eleven crabs total; added x420 (first pre-boost challenge), x2460 (raised platform),
-x3560 (upper approach) and x8670 (lower route). Patrols respect floor continuity.
-Side damage retains the facing toward the enemy while sliding backward at 280
-units/s, overrides input for 0.32s, uses original brake sprite 06_freando_02,
-flashes red for 0.16s and retains 0.85s immunity. Stomp/boost behavior unchanged.
-Damage reaction tests run from both directions at 30/60/120 FPS; full-route
-script now jumps visible enemies without boost, rather than walking into them.
-All contact and full-route tests pass. Publication authorized by the user; future commits do not require separate approval.
+At 30/60/120 FPS: full route completes with all enemies and no recovery resets;
+slopes, ramp launch/rollback/landing, real steps, all five floor springs from
+above, lateral spring, loop opening/wall/reverse contact, underpass barrier,
+variable jump, damage, braking/turn/idle selection and spring layers pass.
+A same-height boost jump probe measures 921–942 units vs 1469–1500 before
+(about 37% shorter); held jump height 98 vs 123.4 (about 20% lower). Tap height
+is about 44. Endpoints are sampled at frame boundaries, hence the small range.
+The full route test jumps visible enemies when there is no active boost.
+Native SDL rendering visually checked upright idle, turning, braking and spring.
+No physical Nintendo Switch test was performed by the agent.

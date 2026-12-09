@@ -1,0 +1,29 @@
+{
+  "source": "https://github.com/sonicretro/s1disasm/blob/AS/objpos/ghz1.bin",
+  "object_blob_sha": "60e2fcd4602f3c18799e6c93dcc4fc08e689d755",
+  "layout": "https://github.com/sonicretro/s1disasm/blob/AS/levels/ghz1.bin",
+  "record_format": "6 bytes: big-endian u16 x, u16 y/flags, u8 object, u8 subtype",
+  "springs": [
+    {
+      "x": 820,
+      "original_y": 808,
+      "subtype": 2
+    },
+    {
+      "x": 3504,
+      "original_y": 891,
+      "subtype": 2
+    },
+    {
+      "x": 3628,
+      "original_y": 632,
+      "subtype": 2
+    },
+    {
+      "x": 3968,
+      "original_y": 959,
+      "subtype": 2
+    }
+  ],
+  "adaptation": "Original X positions only. Anchor each to an explicit existing floor; original Y808 has no support in our map. Keep custom lower-route support at X4820 and side spring at X3824. No Sonic code or binary added."
+}

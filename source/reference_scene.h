@@ -28,7 +28,7 @@ struct ReferenceScene {
  ReferenceMotion board;ReferenceEnemies enemies;HoverTrail trail;float camera=0,cameraY=700,boostAmount=0,cameraLead=0;
  void update(float dt,float axis,bool jump,bool held=true){
   float previous=board.recovery,oldX=board.x,oldFeet=board.feet;board.tick(dt,axis,jump,held);enemies.update(dt,board,oldX,oldFeet);if(board.recovery>previous)trail.clear();
-  int f=board.frame(axis);trail.add(board.x,board.feet,board.rotation,board.clock,f,board.facing<0);
+  int f=board.frame(axis);trail.add(board.x,board.feet,board.rotation,board.clock,f,board.spriteFlip(f));
   boostAmount+=(float(board.fast)-boostAmount)*std::min(1.f,dt*14);
   cameraLead+=(std::clamp(board.vx*.16f,-190.f,190.f)-cameraLead)*std::min(1.f,dt*3);
   float target=std::clamp(board.x-320.f+(board.pathId>=0?0:cameraLead),0.f,ReferenceMotion::world-640);
@@ -62,7 +62,17 @@ struct ReferenceScene {
    }
   }
   for(float x:ReferenceMotion::pads){if(x<camera-70||x>camera+710)continue;int c=ReferenceMotion::column(x);for(int k=0;k<referenceFloors[c][0];++k){float y=ReferenceMotion::floorY(x,k);int sx=int((x-camera)*2),sy=int((y-cameraY)*2);fill(r,sx-45,sy-5,90,6,255,190,70);for(int j=-1;j<=1;++j){line(r,sx+j*27-8,sy-22,sx+j*27+4,sy-14,255,220,110);line(r,sx+j*27+4,sy-14,sx+j*27-8,sy-6,255,220,110);}}}
-  for(float x:ReferenceMotion::springs){if(x<camera-50||x>camera+690)continue;int c=ReferenceMotion::column(x);for(int k=0;k<referenceFloors[c][0];++k){int sx=int((x-camera)*2),sy=int((ReferenceMotion::floorY(x,k)-cameraY)*2);fill(r,sx-20,sy-5,40,5,85,55,110);fill(r,sx-24,sy-24,48,7,235,110,170);line(r,sx-15,sy-8,sx+15,sy-17,255,220,90);}}
+  for(int si=0;si<ReferenceMotion::springCount;++si){float x=ReferenceMotion::springs[si];if(x<camera-50||x>camera+690)continue;
+   int sx=int((x-camera)*2),sy=int((ReferenceMotion::springCap(si)+18-cameraY)*2);
+   float pulse=board.springPulse[si];int offset=pulse>.17f?10:pulse>0?-int(8*pulse/.17f):0;
+   int cap=sy-36+offset;
+   fill(r,sx-27,sy-9,54,9,49,43,62);fill(r,sx-22,sy-7,44,5,167,176,181);
+   for(int j=0;j<3;++j){int yy=cap+12+(sy-12-cap-12)*j/3;
+    line(r,sx-17,yy,sx+17,yy+4,49,43,62);line(r,sx+17,yy+4,sx-17,yy+8,49,43,62);
+    line(r,sx-15,yy+1,sx+15,yy+4,255,239,164);}
+   fill(r,sx-34,cap,68,14,49,43,62);fill(r,sx-30,cap+2,60,9,255,199,48);fill(r,sx-27,cap+2,54,3,255,245,173);
+   if(pulse>0){line(r,sx-43,cap-7,sx-49,cap-14,255,230,105);line(r,sx+43,cap-7,sx+49,cap-14,255,230,105);}
+  }
   for(auto rock:ReferenceMotion::rocks){int sx=int((rock.x-camera)*2),sy=int((rock.y-cameraY)*2),w=int(rock.w*2),h=int(rock.h*2);if(sx+w<0||sx>SW)continue;
    for(int layer=0;layer<3;++layer){int yy=sy+layer*h/3,hh=h/3+4;
     fill(r,sx+8,yy,w-16,hh,76,70,88);fill(r,sx,yy+14,w,hh-28,76,70,88);
@@ -71,7 +81,7 @@ struct ReferenceScene {
    }
   }
   {int sx=int((ReferenceMotion::sideSpringX-camera)*2),sy=int((ReferenceMotion::sideSpringY-cameraY)*2);
-   fill(r,sx+22,sy-66,12,66,75,62,90);fill(r,sx,sy-60,9,56,244,114,166);
+   fill(r,sx-4,sy-64,17,64,49,43,62);fill(r,sx+22,sy-66,12,66,75,62,90);fill(r,sx,sy-60,9,56,255,199,48);fill(r,sx,sy-60,3,56,255,245,173);
    for(int k=0;k<4;++k){line(r,sx+9,sy-53+k*12,sx+25,sy-47+k*12,255,222,100);line(r,sx+25,sy-47+k*12,sx+9,sy-41+k*12,255,222,100);}
   }
   auto drawEnemies=[&](bool front){for(const auto& e:enemies.crabs){bool inFront=e.state==2&&e.front;if(front!=inFront||(e.age>1.7f&&e.state==2))continue;
@@ -95,7 +105,7 @@ struct ReferenceScene {
    }
   };
   for(int i=4;i>=1;--i){auto* h=trail.atAge(board.clock,i*.04f);if(h&&boostAmount>.02f)rider(h->frame,h->x,h->y,h->rotation,h->flip,int(boostAmount*(78-i*13)),true);}
-  int f=board.frame(axis);rider(f,board.x,board.feet,board.rotation,board.facing<0,255,false);
+  int f=board.frame(axis);rider(f,board.x,board.feet,board.rotation,board.spriteFlip(f),255,false);
   drawEnemies(true);
   int goalX=int((10050-camera)*2),goalY=int((ReferenceMotion::nearFloor(10050,1230,40)-cameraY)*2);
   if(goalX>-100&&goalX<SW+100){fill(r,goalX,goalY-160,7,160,80,55,100);fill(r,goalX+7,goalY-160,95,50,235,110,170);label(r,"FIM",goalX+15,goalY-148,3,255,255,255,0);}

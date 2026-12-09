@@ -24,7 +24,7 @@ int main(){for(float dt:{1.f/30,1.f/60,1.f/120}){
  assert(step.x<2240&&step.feet>855);
  for(int i=0;i<int(.7f/dt);++i)step.tick(dt,1,i==0,true);
  assert(step.x>2240);
- for(bool held:{false,true}){ReferenceMotion spring;spring.x=2160;float cap=spring.support(spring.x,900,20)-12;spring.feet=cap-30;spring.grounded=false;spring.vy=200;bool fired=false;
+ for(int si=0;si<ReferenceMotion::springCount;++si)for(bool held:{false,true}){ReferenceMotion spring;spring.x=ReferenceMotion::springs[si];float cap=ReferenceMotion::springCap(si);spring.feet=cap-30;spring.grounded=false;spring.vy=200;bool fired=false;
   for(int i=0;i<int(.2f/dt);++i){spring.tick(dt,0,false,held);if(spring.sprang){fired=true;assert(spring.vy<-500);break;}}assert(fired);
  }
  ReferenceMotion side;side.x=3770;side.feet=side.support(side.x,960,30);side.vx=700;bool turned=false;
@@ -42,7 +42,7 @@ int main(){for(float dt:{1.f/30,1.f/60,1.f/120}){
  float shortJump=jumpHeight(dt,false),highJump=jumpHeight(dt,true);printf("%.0f FPS jump short %.1f / held %.1f\n",1/dt,shortJump,highJump);assert(highJump>shortJump+45);
  ReferenceMotion stable;stable.x=1300;stable.feet=stable.support(1300,900,20);float prior=stable.rotation;
  for(int i=0;i<int(.6f/dt);++i){stable.tick(dt,1,false);assert(std::abs(stable.rotation-prior)<=100*dt+.01f);prior=stable.rotation;}
- stable.vx=0;stable.heldPose=9;float wheel=stable.wheelAngle;stable.tick(dt,0,false);assert(stable.frame(0)==9&&stable.wheelAngle!=wheel);
+ stable.vx=0;stable.heldPose=9;float wheel=stable.wheelAngle;stable.tick(dt,0,false);assert(stable.frame(0)==1&&stable.wheelAngle!=wheel);
 }
  ReferenceEnemies patrols;ReferenceMotion distant;distant.x=24;
  for(int i=0;i<600;++i){patrols.update(1.f/60,distant,24,965);for(auto& c:patrols.crabs){assert(c.y>=0);assert(std::abs(c.x-c.home)<=46);assert(std::abs(distant.support(c.x,c.y,10)-c.y)<.1f);}}

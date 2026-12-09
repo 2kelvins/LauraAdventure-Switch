@@ -4,10 +4,14 @@
 #include <vector>
 #include "reference_geometry.h"
 struct ReferenceMotion {
- static constexpr float world=10240, height=1280, normalSpeed=375, boostSpeed=1250, gravity=715, pi=3.14159265f;
+ static constexpr float world=10240, height=1280, normalSpeed=375, boostSpeed=1250, gravity=900, pi=3.14159265f;
  struct Point{float x,y;};
  float x=80,feet=962,vx=0,vy=0,clock=0,boost=0,wheelAngle=0,rotation=0,recovery=0;
- float damageTime=0;
+ float damageTime=0,brakeTime=0;
+ int turnFrom=1;
+ static constexpr float airAcceleration=340,airCruise=800,airDrag=450;
+ void face(int direction){if(direction!=facing){turnFrom=facing;facing=direction;turnTime=.24f;}}
+ bool spriteFlip(int frame)const{return frame<10&&facing<0;}
  float launchLock=0,springCooldown=0,controlLock=0,turnTime=0;
  bool manualJump=false;int heldPose=1,rampId=-1,pathDirection=1;
  float rampDistance=0,rampSpeed=0;
@@ -44,8 +48,13 @@ struct ReferenceMotion {
  float checkpointX=80,checkpointY=962,pathOffset=0,pathCooldown=0;
  int facing=1,pathId=-1,pathSegment=0,loopCount=0,curveCount=0;
  bool grounded=true,done=false,fast=false,boosted=false,jumped=false,sprang=false,padReady=true,springReady=true;
- static constexpr float pads[9]={720,1460,2090,2890,4110,5100,5730,7030,9260};
- static constexpr float springs[6]={2160,3000,4240,4820,7350,7640};
+ static constexpr float pads[4]={1460,5100,7030,9260};
+ // GHZ1 object $41 X positions; Y is anchored to our reviewed collision layer.
+ static constexpr int springCount=5;
+ static constexpr float springs[springCount]={820,3504,3628,3968,4820};
+ static constexpr float springFloorHints[springCount]={970,893,643,962,827};
+ float springPulse[springCount]{};
+ static float springCap(int i){return nearFloor(springs[i],springFloorHints[i],24)-18;}
  // Two suspended bridges: round logs share their visual/collision displacement.
  static constexpr float bridgeStart[2]={1080,2616},bridgeEnd[2]={1288,2824};
  float bridgeDip[2][27]{},bridgeVelocity[2][27]{};
@@ -112,7 +121,7 @@ struct ReferenceMotion {
   bool didBoost=false,didJump=false,didSpring=false;
   for(int i=0;i<count;++i){step(dt/count,axis,jump&&i==0,held);didBoost|=boosted;didJump|=jumped;didSpring|=sprang;}
   boosted=didBoost;jumped=didJump;sprang=didSpring;
-  if(turnTime<=0&&std::abs(vx)>16)heldPose=fast?3:9;
+  heldPose=1; // Upright idle pose; only wheels continue moving at rest.
   if(std::abs(vx)<16)wheelAngle=std::fmod(wheelAngle+60*dt,360.f);
  }
  void step(float dt,float axis,bool jump,bool held){
@@ -120,6 +129,7 @@ struct ReferenceMotion {
   damageTime=std::max(0.f,damageTime-dt);
   controlLock=std::max(0.f,controlLock-dt);turnTime=std::max(0.f,turnTime-dt);
   launchLock=std::max(0.f,launchLock-dt);springCooldown=std::max(0.f,springCooldown-dt);
+  for(float& pulse:springPulse)pulse=std::max(0.f,pulse-dt);
   animateBridges(dt);
   if(rampId>=0){moveRamp(dt,axis,jump);return;}
   if(pathId>=0){
@@ -135,8 +145,18 @@ struct ReferenceMotion {
   boost=std::max(0.f,boost-dt);if(std::abs(axis)<.16f)axis=0;
   if(jump&&grounded&&damageTime==0){grounded=false;vy=-420;jumped=true;manualJump=true;}
   float oldX=x,oldY=feet;float beforeVy=vy;
-  if(axis&&controlLock==0)vx=approach(vx,axis*(boost>0?boostSpeed:normalSpeed),(axis*vx<0?1400.f:900.f)*dt);
-  else if(boost==0&&controlLock==0)vx=approach(vx,0,(grounded?330.f:70.f)*dt);
+  bool braking=grounded&&damageTime==0&&controlLock==0&&std::abs(vx)>40&&(axis*vx<0||axis==0);
+  brakeTime=braking?brakeTime+dt:0;
+  if(grounded){
+   if(axis*vx<0&&controlLock==0)boost=0;
+   if(axis&&controlLock==0)vx=approach(vx,axis*(boost>0?boostSpeed:normalSpeed),(axis*vx<0?1400.f:900.f)*dt);
+   else if(controlLock==0)vx=approach(vx,0,330.f*dt);
+  }else if(controlLock==0){
+   // Air input steers; it cannot reapply the ground boost's engine acceleration.
+   // Excess launch speed tapers gradually, preserving the initial momentum.
+   if(std::abs(vx)>airCruise)vx=approach(vx,std::copysign(airCruise,vx),airDrag*dt);
+   if(axis&&(axis*vx<normalSpeed))vx+=axis*airAcceleration*dt;
+  }
   x=std::clamp(x+vx*dt,24.f,world-30);
   if(grounded){
    float y=support(x,oldY,38);
@@ -160,7 +180,8 @@ struct ReferenceMotion {
   if(!grounded){
    if(manualJump&&!held&&vy<-180)vy=-180;
    if(manualJump||vy>-220)rotation=approach(rotation,0,180*dt);
-   feet+=vy*dt+.5f*gravity*dt*dt;vy+=gravity*dt;
+   float fallGravity=manualJump&&vy>0?1200.f:gravity;
+   feet+=vy*dt+.5f*fallGravity*dt*dt;vy+=fallGravity*dt;
    {float landing=1e9;int c=column(x);for(int k=0;k<referenceFloors[c][0];++k){float y=surface(x,k);float prior=support(oldX,y,80);if(launchLock==0&&feet>=y&&((vy>=0&&oldY<=y+3)||(rampColumn(x)&&prior>=0&&oldY<=prior+3)))landing=std::min(landing,y);}
     if(landing<1e8){feet=landing;vy=0;grounded=true;manualJump=false;
      for(int id=0;id<2;++id)if(x>=rampStart(id)&&x<rampEnd(id)&&std::abs(feet-rampHeight(id,x))<8){enterRamp(id,vx,std::max(0.f,beforeVy));return;}
@@ -172,22 +193,20 @@ struct ReferenceMotion {
    // A final safety contact is inside the map; never drop out or restart the stage.
    if(feet>height-24){feet=height-24;vy=0;grounded=true;}
   }
-  if(damageTime==0&&std::abs(vx)>20)facing=vx<0?-1:1;
+  if(damageTime==0&&std::abs(vx)>20)face(vx<0?-1:1);
   fast=std::abs(vx)>(fast?450:495);wheelAngle=std::fmod(wheelAngle+(x-oldX)*19,360.f);
   bool pad=false;for(float p:pads)pad=pad||std::abs(x-p)<48;
   if(!pad)padReady=true;
   if(pad&&padReady&&grounded&&vx>0){padReady=false;boost=1.35f;vx=boostSpeed;fast=true;boosted=true;}
-  if(springCooldown==0&&vy>=0&&launchLock==0)for(float sx:springs){
-   if(std::max(oldX,x)<sx-12||std::min(oldX,x)>sx+12)continue;
-   for(int k=0;k<referenceFloors[column(sx)][0];++k){float cap=surface(sx,k)-12;
-    if((oldY<=cap+3&&feet>=cap)||(grounded&&std::abs(feet-cap)<15)){
-     feet=cap;grounded=false;vy=-620;manualJump=false;sprang=true;springCooldown=.32f;launchLock=.08f;break;
-    }
+  if(springCooldown==0&&vy>=0&&launchLock==0)for(int si=0;si<springCount;++si){
+   float sx=springs[si],cap=springCap(si);
+   if(std::max(oldX,x)<sx-16||std::min(oldX,x)>sx+16)continue;
+   if((oldY<=cap+3&&feet>=cap)||(grounded&&std::abs(feet-cap)<21)){
+    feet=cap;grounded=false;vy=-620;manualJump=false;sprang=true;springPulse[si]=.24f;springCooldown=.32f;launchLock=.08f;break;
    }
-   if(sprang)break;
   }
   if(springCooldown==0&&vx>0&&oldX+9<=sideSpringX&&x+9>=sideSpringX&&feet>sideSpringY-30&&feet-35<sideSpringY){
-   x=sideSpringX-9;vx=-std::max(500.f,std::abs(vx)*.75f);facing=-1;turnTime=.24f;controlLock=.40f;springCooldown=.55f;sprang=true;boost=0;
+   x=sideSpringX-9;vx=-std::max(500.f,std::abs(vx)*.75f);face(-1);controlLock=.40f;springCooldown=.55f;sprang=true;boost=0;
   }
   // External loop sides are walls, not magnetic triggers. Recoil preserves gravity.
   for(auto wall:{Rock{5384,512,32,156},Rock{5584,512,40,156}}){
@@ -218,8 +237,9 @@ struct ReferenceMotion {
  }
  int frame(float axis)const{
   (void)axis;if(damageTime>0)return 5; // 06_freando_02: recoil keeps facing the impact.
-  if(turnTime>0)return 10+std::min(3,int((.24f-turnTime)/.06f));
-  if(std::abs(vx)<16&&rampId<0&&pathId<0)return heldPose;
+  if(turnTime>0){int phase=std::min(3,int((.24f-turnTime)/.06f));return turnFrom>0?10+phase:13-phase;}
+  if(brakeTime>0)return brakeTime<.08f?4:5;
+  if(std::abs(vx)<16&&rampId<0&&pathId<0)return 1;
   return fast?3:9;
  }
 };
