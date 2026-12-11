@@ -1,7 +1,7 @@
-# Stage 4 — v1.8.5
+# Stage 4 — v1.8.6
 
-Base: desenvolvimento fad557bd203c1e02287f33735aeff27652269f30 (v1.8.4/build105).
-Only the hoverboard stage and its asset/audio/build integration change.
+Base: desenvolvimento dcff9c8b591b1d538164436a42e663373a658e01 (v1.8.5/build107).
+The hoverboard stage and title-screen developer selection change.
 The map, other stages and main branch are unchanged.
 
 ## Controls and poses
@@ -15,8 +15,8 @@ launch locks prevent that grace or B release from replacing a spring/ramp arc.
 Air steering remains 340, excess launch speed eases toward 800 at 450/s².
 
 Idle alternates original poses 01/02 every 0.48 seconds with aligned wheel
-contact. Normal movement cycles 07–10 by actual distance travelled; fast motion
-cycles 03/04. Brake 05/06 and unmirrored bidirectional turn 11–14 remain.
+contact. Normal movement holds 10; fast motion holds 04, with animated wheels.
+Airborne movement latches its launch pose, preventing alternating lean frames. Brake 05/06 and unmirrored bidirectional turn 11–14 remain.
 The supplied crouching PNG is pose 15, normalized onto the same 190x200 canvas
 without replacing any original sprites. Down/left stick down crouches manually.
 S openings and their guided passage crouch automatically. Body height reduces
@@ -31,13 +31,18 @@ is tested airborne through that opening, not on an invented platform.
 Collect at least 10 gold coins and reach the flag. Rows follow safe floor layers;
 arcs mark jump opportunities. Collection uses swept body contact at boost speed,
 is one-shot, and displays sparkle and an original synthesized chime. The HUD
-shows the count and the finish asks for 10 if short. Damage does not subtract
-coins. Restart resets them.
+shows the count and the finish asks for 10 if short. Damage drops all held coins in a radial burst. They bounce, can be recovered
+after 0.4 seconds, blink after 3.3 and expire after 4.5 seconds. Unrecovered
+coins become available at their original positions, keeping the ten-coin goal
+reachable. Restart resets them. The finish locks player input and camera and
+runs Laura beyond the right edge; the result appears only after she exits.
 
 The eleven crabs remain. Four bees patrol bounded areas above explicit floor
 layers; three wing poses animate independently of their fixed body/pivot.
 Stomp defeats and bounces, unboosted side contact causes brake-pose recoil and
-brief red flash, boost throws without slowing the rider. Throws alternate depth.
+brief red flash, boost defeats without slowing the rider. Crabs retain alternating-depth throws.
+Bees instead burst into pink puffs and golden sparkles, then disappear after
+0.45 seconds: no flattened/flying bee corpse or moving wings remains.
 All enemies share damage immunity. The new hurt sound is an original synthesized
 arcade chirp, with no Sonic recording or melody. Existing pop/yelp stay intact.
 
@@ -46,7 +51,7 @@ arcade chirp, with no Sonic recording or melody. Existing pop/yelp stay intact.
 Run from the repository root:
 
 ```sh
-for name in reference_contacts reference_motion reference_air_poses reference_objective; do
+for name in reference_contacts reference_motion reference_air_poses reference_objective reference_regressions; do
   g++ -std=c++17 -O2 -Wall -Wextra tests/$name.cpp -o /tmp/$name || exit 1
   /tmp/$name || exit 1
 done
@@ -60,8 +65,29 @@ tapped height remains about 44. New probes cover progressive acceleration,
 both idle frames, reduced crouch body, S entry/exit in both directions,
 one-shot swept coins, finish at 0/9/10/15 coins, flying patrol bounds and all
 three bee interactions, jump buffering/grace and external impulse protection.
-The scripted full route collects 40–51 coins and completes without recovery
+The scripted full route retains at least ten coins and completes without recovery
 resets at all three rates. The input policy is evaluated each display frame,
 so timings and chosen jumps vary; this is not an identical-input replay.
 Native SDL rendering checks crouch alignment, wing animation, coins and finish.
 Physical Switch play-testing remains for the user; native/CI is not console QA.
+
+## v1.8.6 regressions
+
+A low jump starting at x3020/3040/3050 beside the x3072 ledge reproduced
+penetration to y1256 on v1.8.5. Leading-body-edge sweeps now match adjacent
+floor layers and block the vertical face independently of launch locks or
+ascending/descending motion. Low jumps settle outside at x3063/y786; held
+jumps clear the wall. Explicit ramps and guided loop/S sections retain their
+own collision rules. No map artwork or stage layout was changed.
+
+New regression probes cover that exact failure, a single stable airborne pose,
+coin loss/radial directions/recovery/expiration/source respawn, bee pop staying
+at the impact point, and automatic exit before the result. The full-route test
+now applies coin loss on damage rather than only checking collection.
+
+Title X opens/closes a four-stage selector, D-pad up/down chooses, A starts and
+B cancels. Old title X/Y stage shortcuts and pause-X shortcut are removed.
+Stage starts reuse the existing reset/music logic; the other stages' physics,
+assets and layouts remain untouched. Native menu tests cover all four choices
+and cancellation. Native SDL preview checks the actual rendering code. Physical
+Switch verification remains for the user.

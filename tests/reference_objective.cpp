@@ -23,11 +23,11 @@ int main(){for(float dt:{1.f/30,1.f/60,1.f/120}){
  for(auto& coin:items.coins){assert(coin.x>0&&coin.y>0&&coin.x<ReferenceMotion::world);}
  ReferenceMotion collector;auto c=items.coins.front();collector.x=c.x+25;collector.feet=c.y+17;
  items.update(dt,collector,c.x-25,collector.feet);assert(collector.coins>=1&&items.collected);int amount=collector.coins;items.update(dt,collector,collector.x,collector.feet);assert(collector.coins==amount);
- for(int count:{0,9,10,15}){ReferenceMotion finish;finish.x=10040;finish.feet=finish.support(finish.x,1219,60);finish.coins=count;finish.tick(dt,0,false);assert(finish.done==(count>=10));}
+ for(int count:{0,9,10,15}){ReferenceMotion finish;finish.x=10040;finish.feet=finish.support(finish.x,1219,60);finish.coins=count;finish.tick(dt,0,false);assert(finish.finishing==(count>=10)&&!finish.done);for(int i=0;i<int(2/dt);++i)finish.tick(dt,-1,true);assert(finish.done==(count>=10));}
  // Airborne enemies share stomp, non-boost knockback, invulnerability and alternating throw depth.
  for(int mode=0;mode<3;++mode){ReferenceEnemies e;auto& bee=e.bees[0];ReferenceMotion b;b.x=bee.x-2;b.feet=bee.y-(mode==0?10:5);b.grounded=false;b.vy=mode==0?150:0;b.vx=mode==2?1250:50;b.boost=mode==2?2:0;
   e.update(dt,b,b.x-2,mode==0?bee.y-27:b.feet);
-  assert(mode==0?(bee.state==1&&b.vy<0&&e.pop):mode==1?(e.hit&&e.flash>0&&b.frame(1)==5&&b.vx<0):(bee.state==2&&b.vx==1250&&e.scream));
+  assert(mode==0?(bee.state==3&&b.vy<0&&e.pop):mode==1?(e.hit&&e.flash>0&&b.frame(1)==5&&b.vx<0):(bee.state==3&&b.vx==1250&&e.pop));
   if(mode==1){e.update(dt,b,b.x,b.feet);assert(!e.hit);}
  }
  // Input buffered just before landing launches on contact, and ledge grace is manual-only.

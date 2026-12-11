@@ -9,7 +9,7 @@ struct ReferenceMotion {
  float x=80,feet=962,vx=0,vy=0,clock=0,boost=0,wheelAngle=0,rotation=0,recovery=0;
  float damageTime=0,brakeTime=0,jumpBuffer=0,coyote=0,walkPhase=0;
  int coins=0;static constexpr int requiredCoins=10;
- bool crouch=false,crouchHeld=false;
+ bool crouch=false,crouchHeld=false,finishing=false;int airPose=9;
  float bodyHeight()const{return crouch?24.f:35.f;}
  int turnFrom=1;
  static constexpr float airAcceleration=340,airCruise=800,airDrag=450;
@@ -123,13 +123,17 @@ struct ReferenceMotion {
   if(dt<=0)return;
   dt=std::min(dt,1.f/30);int count=std::max(1,int(std::ceil(dt*240)));
   bool didBoost=false,didJump=false,didSpring=false;
-  for(int i=0;i<count;++i){float px=x,py=feet;step(dt/count,axis,jump&&i==0,held);walkPhase+=std::hypot(x-px,feet-py)/18.f;didBoost|=boosted;didJump|=jumped;didSpring|=sprang;}
+  for(int i=0;i<count;++i){bool wasGrounded=grounded;float px=x,py=feet;step(dt/count,axis,jump&&i==0,held);if(wasGrounded&&!grounded)airPose=fast?3:9;walkPhase+=std::hypot(x-px,feet-py)/18.f;didBoost|=boosted;didJump|=jumped;didSpring|=sprang;}
   boosted=didBoost;jumped=didJump;sprang=didSpring;
   heldPose=int(clock/0.48f)%2; // Both upright idle poses breathe without changing wheel contact.
   if(std::abs(vx)<16)wheelAngle=std::fmod(wheelAngle+60*dt,360.f);
  }
  void step(float dt,float axis,bool jump,bool held){
   boosted=jumped=sprang=false;if(done||dt<=0)return;dt=std::min(dt,1.f/30);clock+=dt;recovery=std::max(0.f,recovery-dt);pathCooldown=std::max(0.f,pathCooldown-dt);
+  if(finishing){vx=430;vy=0;facing=1;grounded=true;boost=0;fast=false;crouch=false;brakeTime=turnTime=damageTime=0;
+   x+=vx*dt;float floor=support(std::min(x,world-30),feet,24);if(floor>=0)feet=floor;rotation=approach(rotation,0,100*dt);wheelAngle=std::fmod(wheelAngle+vx*dt*19,360.f);
+   if(x>world+70){done=true;vx=0;}return;
+  }
   damageTime=std::max(0.f,damageTime-dt);
   controlLock=std::max(0.f,controlLock-dt);turnTime=std::max(0.f,turnTime-dt);
   launchLock=std::max(0.f,launchLock-dt);springCooldown=std::max(0.f,springCooldown-dt);
@@ -177,6 +181,23 @@ struct ReferenceMotion {
     pathId=id;pathDirection=dir;pathSegment=0;pathOffset=0;x=e.x;feet=e.y;grounded=false;facing=dir;manualJump=false;jumpBuffer=coyote=0;return;
    }
   }}
+  // Sweep the leading body edge against vertical changes between floor columns.
+  // This is independent of jump direction/launch lock: rising beside a ledge is
+  // not permission to enter its solid side. Match layers instead of the nearest
+  // floor to the airborne feet (which could miss both sides while above them).
+  if(x!=oldX){int dir=x>oldX?1:-1;float a=oldX+dir*9,b=x+dir*9;
+   int begin=int(std::floor(std::min(a,b)/8))+1,end=int(std::floor(std::max(a,b)/8));
+   for(int c=begin;c<=end;++c){float edge=c*8.f;
+    if(c<=0||c>=1280||rampColumn(edge)||(edge>=5376&&edge<=5632)||(edge>=6144&&edge<=6400)||(edge>=6656&&edge<=6912))continue;
+    int from=dir>0?c-1:c,to=dir>0?c:c-1;
+    bool blocked=false;
+    for(int k=0;k<referenceFloors[from][0];++k){float bottom=sample(from,k),top=-1,best=300;
+     for(int j=0;j<referenceFloors[to][0];++j){float yy=sample(to,j),d=std::abs(yy-bottom);if(d<best){best=d;top=yy;}}
+     if(top>=0&&bottom-top>24&&oldY>top+2&&oldY-bodyHeight()<bottom+2){blocked=true;break;}
+    }
+    if(blocked){x=edge-dir*9.01f;vx=0;break;}
+   }
+  }
   if(grounded){
    float y=support(x,oldY,38);
    // A continuous slope may rise more per substep during boost.
@@ -252,14 +273,15 @@ struct ReferenceMotion {
    }
   }
   if(grounded&&x>checkpointX+700){checkpointX=x;checkpointY=feet;}
-  if(x>10030&&grounded&&coins>=requiredCoins){done=true;vx=0;fast=false;}
+  if(x>10030&&grounded&&coins>=requiredCoins){finishing=true;boost=0;fast=false;}
  }
  int frame(float axis)const{
   (void)axis;if(damageTime>0)return 5; // 06_freando_02: recoil keeps facing the impact.
   if(crouch)return 14;
+  if(!grounded&&pathId<0)return airPose;
   if(turnTime>0){int phase=std::min(3,int((.24f-turnTime)/.06f));return turnFrom>0?10+phase:13-phase;}
   if(brakeTime>0)return brakeTime<.08f?4:5;
   if(std::abs(vx)<16&&rampId<0&&pathId<0)return int(clock/.48f)%2;
-  return fast?2+int(clock*8)%2:6+int(walkPhase)%4;
+  return fast?3:9; // Stable movement poses; wheel rotation supplies motion without rocking.
  }
 };

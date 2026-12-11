@@ -18,7 +18,7 @@ int main(){
   ReferenceMotion b;ReferenceEnemies enemies;ReferenceCollectibles coins;int resets=0;
   for(int i=0;i<int(90/dt)&&!b.done;++i){float before=b.recovery,oldX=b.x,oldFeet=b.feet;bool jump=jumpFor(b);
    for(const auto& crab:enemies.crabs)if(crab.state==0&&b.grounded&&b.boost==0&&crab.x>b.x&&crab.x-b.x<100&&std::abs(crab.y-b.feet)<30)jump=true;
-   b.tick(dt,1,jump);coins.update(dt,b,oldX,oldFeet);enemies.update(dt,b,oldX,oldFeet);if(b.recovery>before)++resets;assert(std::isfinite(b.x)&&std::isfinite(b.feet)&&b.feet<=ReferenceMotion::height);}
+   b.tick(dt,1,jump);coins.update(dt,b,oldX,oldFeet);enemies.update(dt,b,oldX,oldFeet);if(enemies.hit)coins.scatter(b);if(b.recovery>before)++resets;assert(std::isfinite(b.x)&&std::isfinite(b.feet)&&b.feet<=ReferenceMotion::height);}
   printf("%d FPS route done=%d resets=%d x=%.0f coins=%d time=%.1fs\n",int(1/dt+.5f),b.done,resets,b.x,b.coins,b.clock);assert(b.done&&resets==0);
   for(int id=0;id<4;++id){ReferenceMotion ride;auto start=ReferenceMotion::path(id).front();ride.x=start.x-4;ride.feet=start.y;ride.vx=500;ride.grounded=false;ride.vy=0;
    bool entered=false;for(int i=0;i<int(5/dt);++i){ride.tick(dt,1,false);entered|=ride.pathId==id;if(entered&&ride.pathId<0)break;}

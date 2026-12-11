@@ -295,6 +295,7 @@ static void scene(SDL_Renderer*r,float cam,float time,const std::vector<Rect>& b
 #include "jetski_scene.h"
 #include "level3.h"
 #include "reference_scene.h"
+#include "dev_stage_menu.h"
 // Pause menu shared by both stages; warm colors echo the title screen.
 static SDL_Texture* pauseTextures[12]{};
 static void initPauseTextures(SDL_Renderer* r){
@@ -470,6 +471,7 @@ int main(int,char**){
  // A grade em frente a casa continua decorativa e nao recebe colisao.
  std::array<Rect,3> movers{{{2880,442,145,22},{3540,475,145,22},{4110,510,145,22}}};
  float x=530,y=GROUND-35,vy=0,cam=0,runClock=0,jumpElapsed=0,landTimer=0,hurtTimer=0,fade=0,worldTime=0,peakFeet=GROUND,dropTimer=0;
+ DevStageMenu devMenu;
  bool titleScreen=true;bool paused=false;int pauseChoice=0;float titleTime=0;bool grounded=true,facingLeft=false,collected=false,finished=false;int fadeState=0;bool running=true;int menuChoice=0;
  Uint64 prev=SDL_GetPerformanceCounter();double freq=double(SDL_GetPerformanceFrequency());
  bool bgmEnabled=true;
@@ -482,7 +484,7 @@ int main(int,char**){
  auto reset=[&](){x=530;y=GROUND-35;vy=0;grounded=true;collected=false;finished=false;cam=0;landTimer=hurtTimer=jumpElapsed=dropTimer=0;menuChoice=0;worldTime=0;setMusic(1,true);};
  auto goTitle=[&](){
   // Reset both stages and clear any queued voice/jingle before restoring the title BGM.
-  reset();level2.reset();stage=Stage::Village;titleScreen=true;paused=false;pauseChoice=0;titleTime=0;fade=0;fadeState=0;
+  reset();level2.reset();devMenu=DevStageMenu{};stage=Stage::Village;titleScreen=true;paused=false;pauseChoice=0;titleTime=0;fade=0;fadeState=0;
   if(audio){SDL_LockAudioDevice(audio);
    for(auto&v:mix.voices)v=Voice{};
    mix.trikeGain=0;mix.musicTrack=0;mix.musicPos=0;mix.transportFrames=0;mix.musicRunning=true;mix.musicPlaying=bgmEnabled;
@@ -514,16 +516,29 @@ int main(int,char**){
   if(down&HidNpadButton_Minus){running=false;break;}
   if(titleScreen){
    titleTime+=dt;
-   if(down&(HidNpadButton_A|HidNpadButton_B|HidNpadButton_Plus|HidNpadButton_X|HidNpadButton_Y)){
-    if(down&HidNpadButton_X)startBeach();
-    else if((down&HidNpadButton_Y) && initReferenceTextures(r))startHover();
-    else if(down&HidNpadButton_Y)continue;
-    else{titleScreen=false;stage=Stage::Village;reset();}
-    down=0; // Nao reutilizar Start como comando no mesmo quadro.
+   bool menuWasOpen=devMenu.open;
+   int selected=devMenu.update(down&HidNpadButton_Up,down&HidNpadButton_Down,down&HidNpadButton_A,down&HidNpadButton_B,down&HidNpadButton_X);
+   if(selected>=0){
+    if(selected==0){titleScreen=false;stage=Stage::Village;reset();}
+    else if(selected==1){level2.reset();stage=Stage::Clouds;titleScreen=false;paused=false;menuChoice=0;setMusic(2,true);}
+    else if(selected==2)startBeach();
+    else if(initReferenceTextures(r))startHover();
+    else devMenu.open=true;
+    down=0;
+   }else if(!menuWasOpen&&!devMenu.open&&!(down&HidNpadButton_X)&&(down&(HidNpadButton_A|HidNpadButton_B|HidNpadButton_Plus))){
+    titleScreen=false;stage=Stage::Village;reset();down=0;
    }
    // Arte original enviada pelo usuario: exibida integralmente.
    SDL_SetRenderDrawColor(r,0,0,0,255);SDL_RenderClear(r);
    if(titleTexture)SDL_RenderCopy(r,titleTexture,nullptr,nullptr);
+   fill(r,390,665,500,37,65,45,91);referenceLabel(r,"X: SELECIONAR FASE",435,674,3,255,235,195,0);
+   if(devMenu.open){
+    fill(r,310,155,660,420,50,35,75);fill(r,320,165,640,400,86,57,114);
+    referenceLabel(r,"SELECIONAR FASE",400,190,4,255,230,160,0);
+    const char* names[]={"1 - VILA E ESCOLA","2 - CAMINHO DAS NUVENS","3 - MARICA","4 - HOVERBOARD"};
+    for(int i=0;i<4;++i){int yy=265+i*57;if(i==devMenu.choice)fill(r,345,yy-9,590,43,210,99,157);referenceLabel(r,names[i],370,yy,3,255,245,235,0);}
+    referenceLabel(r,"A: ENTRAR   B: VOLTAR",385,525,3,255,225,180,0);
+   }
    SDL_RenderPresent(r);
    continue;
   }
@@ -533,7 +548,6 @@ int main(int,char**){
    setMusic(musicTrack(),false,!paused && !stageFinished());
    down=0; // Do not let the same button also act on the game/menu.
   }
-  if(paused && (down&HidNpadButton_X) && initReferenceTextures(r)){startHover();down=0;}
   if(paused){
    if(down&HidNpadButton_Up)pauseChoice=(pauseChoice+3)%4;
    if(down&HidNpadButton_Down)pauseChoice=(pauseChoice+1)%4;

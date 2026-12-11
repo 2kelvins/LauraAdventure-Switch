@@ -61,9 +61,10 @@ static bool initReferenceTextures(SDL_Renderer* r){
 struct ReferenceScene {
  ReferenceMotion board;ReferenceEnemies enemies;ReferenceCollectibles collectibles;HoverTrail trail;float camera=0,cameraY=700,boostAmount=0,cameraLead=0;
  void update(float dt,float axis,bool jump,bool held=true,bool duck=false){
-  float previous=board.recovery,oldX=board.x,oldFeet=board.feet;board.tick(dt,axis,jump,held,duck);collectibles.update(dt,board,oldX,oldFeet);enemies.update(dt,board,oldX,oldFeet);if(board.recovery>previous)trail.clear();
+  float previous=board.recovery,oldX=board.x,oldFeet=board.feet;board.tick(dt,axis,jump,held,duck);collectibles.update(dt,board,oldX,oldFeet);enemies.update(dt,board,oldX,oldFeet);if(enemies.hit)collectibles.scatter(board);if(board.recovery>previous)trail.clear();
   int f=board.frame(axis);trail.add(board.x,board.feet,board.rotation,board.clock,f,board.spriteFlip(f));
   boostAmount+=(float(board.fast)-boostAmount)*std::min(1.f,dt*14);
+  if(board.finishing){camera=ReferenceMotion::world-640;return;}
   cameraLead+=(std::clamp(board.vx*.16f,-190.f,190.f)-cameraLead)*std::min(1.f,dt*3);
   float target=std::clamp(board.x-320.f+(board.pathId>=0?0:cameraLead),0.f,ReferenceMotion::world-640);
   camera+=(target-camera)*std::min(1.f,dt*8);
@@ -118,7 +119,13 @@ struct ReferenceScene {
    fill(r,sx-4,sy-64,17,64,49,43,62);fill(r,sx+22,sy-66,12,66,75,62,90);fill(r,sx,sy-60,9,56,255,199,48);fill(r,sx,sy-60,3,56,255,245,173);
    for(int k=0;k<4;++k){line(r,sx+9,sy-53+k*12,sx+25,sy-47+k*12,255,222,100);line(r,sx+25,sy-47+k*12,sx+9,sy-41+k*12,255,222,100);}
   }
-  auto drawEnemies=[&](bool front){auto draw=[&](const ReferenceEnemies::Crab& e){bool inFront=e.state==2&&e.front;if(front!=inFront||(e.age>1.7f&&e.state==2))return;
+  auto drawEnemies=[&](bool front){auto draw=[&](const ReferenceEnemies::Crab& e){if(e.state==3){if(front||e.age>.45f)return;
+   int sx=int((e.x-camera)*2),sy=int((e.y-cameraY)*2)-20;
+   for(int j=0;j<7;++j){float a=j*2*ReferenceMotion::pi/7;int rad=int(10+e.age*65),size=std::max(1,int(10*(1-e.age/.45f)));
+    disk(sx+int(std::cos(a)*rad),sy+int(std::sin(a)*rad),size,255,219+j%2*20,234);
+    if(j%2==0){int xx=sx+int(std::cos(a)*(rad+12)),yy=sy+int(std::sin(a)*(rad+12));fill(r,xx-4,yy,9,2,255,236,150);fill(r,xx,yy-4,2,9,255,236,150);}
+   }return;
+  }bool inFront=e.state==2&&e.front;if(front!=inFront||(e.age>1.7f&&e.state==2))return;
    float scale=ReferenceEnemies::scale(e);int w=int(64*scale),h=int((e.state==1?10:e.bee?48:40)*scale);int sx=int((e.x-camera)*2),sy=int((e.y-cameraY)*2);
    if(sx+w<0||sx-w>SW)return;
    SDL_Rect dst{sx-w/2,sy-h,w,h};
@@ -134,6 +141,10 @@ struct ReferenceScene {
     for(int yy=-10;yy<=10;++yy){int w=int(std::max(1,rx-2)*std::sqrt(std::max(0.f,1-float(yy*yy)/100)));fill(r,sx-w,sy+yy,w*2+1,1,255,200,51);}
     fill(r,sx-1,sy-7,2,13,255,245,158);
    }else if(coin.sparkle>0){for(int j=0;j<4;++j){float a=j*ReferenceMotion::pi/2;int radius=int(12+(1-coin.sparkle/.32f)*20);fill(r,sx+std::cos(a)*radius,sy+std::sin(a)*radius,4,4,255,238,135);}}
+  }
+  for(const auto& coin:collectibles.loose){if(coin.age>3.3f&&int(coin.age*15)%2)continue;
+   int sx=int((coin.x-camera)*2),sy=int((coin.y-cameraY)*2);if(sx<-20||sx>SW+20)continue;
+   disk(sx,sy,9,136,82,36);disk(sx,sy,7,255,204,57);fill(r,sx-1,sy-5,2,10,255,247,167);
   }
   drawEnemies(false);
   auto rider=[&](int f,float x,float feet,float rotation,bool flip,int alpha,bool ghost){
@@ -153,7 +164,7 @@ struct ReferenceScene {
   int goalX=int((10050-camera)*2),goalY=int((ReferenceMotion::nearFloor(10050,1230,40)-cameraY)*2);
   if(goalX>-100&&goalX<SW+100){fill(r,goalX,goalY-160,7,160,80,55,100);fill(r,goalX+7,goalY-160,95,50,235,110,170);referenceLabel(r,"FIM",goalX+15,goalY-148,3,255,255,255,0);}
   fill(r,20,18,590,86,65,55,91);referenceLabel(r,"FASE 4 - VENTO A FAVOR",35,30,3,255,235,215,0);referenceLabel(r,"B: PULAR   BAIXO: AGACHAR",35,72,2,255,220,160,0);
-  fill(r,800,28,400,9,65,55,91);fill(r,800,28,400*board.x/ReferenceMotion::world,9,245,135,200);
+  fill(r,800,28,400,9,65,55,91);fill(r,800,28,400*std::min(1.f,board.x/ReferenceMotion::world),9,245,135,200);
   fill(r,790,45,420,42,65,55,91);
   char coinText[48];std::snprintf(coinText,sizeof(coinText),"MOEDAS: %d / 10",board.coins);referenceLabel(r,coinText,820,53,3,255,230,120,0);
   if(board.x>9860&&!board.done&&board.coins<10)referenceLabel(r,"PEGUE 10 MOEDAS PARA CONCLUIR",220,150,3,85,50,110,0);
