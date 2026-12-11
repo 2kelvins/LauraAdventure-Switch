@@ -4,14 +4,17 @@
 #include <vector>
 #include "reference_geometry.h"
 struct ReferenceMotion {
- static constexpr float world=10240, height=1280, normalSpeed=375, boostSpeed=1250, gravity=900, pi=3.14159265f;
+ static constexpr float world=10240, height=1280, normalSpeed=285, boostSpeed=1250, gravity=900, pi=3.14159265f;
  struct Point{float x,y;};
  float x=80,feet=962,vx=0,vy=0,clock=0,boost=0,wheelAngle=0,rotation=0,recovery=0;
- float damageTime=0,brakeTime=0;
+ float damageTime=0,brakeTime=0,jumpBuffer=0,coyote=0,walkPhase=0;
+ int coins=0;static constexpr int requiredCoins=10;
+ bool crouch=false,crouchHeld=false;
+ float bodyHeight()const{return crouch?24.f:35.f;}
  int turnFrom=1;
  static constexpr float airAcceleration=340,airCruise=800,airDrag=450;
  void face(int direction){if(direction!=facing){turnFrom=facing;facing=direction;turnTime=.24f;}}
- bool spriteFlip(int frame)const{return frame<10&&facing<0;}
+ bool spriteFlip(int frame)const{return (frame<10||frame==14)&&facing<0;}
  float launchLock=0,springCooldown=0,controlLock=0,turnTime=0;
  bool manualJump=false;int heldPose=1,rampId=-1,pathDirection=1;
  float rampDistance=0,rampSpeed=0;
@@ -42,7 +45,7 @@ struct ReferenceMotion {
   wheelAngle=std::fmod(wheelAngle+rampSpeed*dt*19,360.f);if(std::abs(rampSpeed)>10)facing=rampSpeed<0?-1:1;
   fast=std::abs(rampSpeed)>(fast?430:500);
   if(jump||rampDistance>=rampLength(rampId)){
-   grounded=false;vy=jump?-420:rampSpeed*ty;manualJump=jump;jumped=true;rampId=-1;launchLock=.10f;controlLock=.12f;
+   grounded=false;jumpBuffer=coyote=0;vy=jump?-420:rampSpeed*ty;manualJump=jump;jumped=true;rampId=-1;launchLock=.10f;controlLock=.12f;
   }else if(rampDistance<=0&&rampSpeed<0){rampId=-1;grounded=true;controlLock=.35f;feet=support(x,feet,20);}
  }
  float checkpointX=80,checkpointY=962,pathOffset=0,pathCooldown=0;
@@ -115,13 +118,14 @@ struct ReferenceMotion {
  }
  void respawn(){x=checkpointX;feet=checkpointY;vx=vy=boost=rotation=0;pathId=-1;grounded=true;fast=false;padReady=springReady=true;recovery=.7f;}
  static float approach(float v,float target,float d){return v<target?std::min(v+d,target):std::max(v-d,target);}
- void tick(float dt,float axis,bool jump,bool held=true){
+ void tick(float dt,float axis,bool jump,bool held=true,bool duck=false){
+  crouchHeld=duck;
   if(dt<=0)return;
   dt=std::min(dt,1.f/30);int count=std::max(1,int(std::ceil(dt*240)));
   bool didBoost=false,didJump=false,didSpring=false;
-  for(int i=0;i<count;++i){step(dt/count,axis,jump&&i==0,held);didBoost|=boosted;didJump|=jumped;didSpring|=sprang;}
+  for(int i=0;i<count;++i){float px=x,py=feet;step(dt/count,axis,jump&&i==0,held);walkPhase+=std::hypot(x-px,feet-py)/18.f;didBoost|=boosted;didJump|=jumped;didSpring|=sprang;}
   boosted=didBoost;jumped=didJump;sprang=didSpring;
-  heldPose=1; // Upright idle pose; only wheels continue moving at rest.
+  heldPose=int(clock/0.48f)%2; // Both upright idle poses breathe without changing wheel contact.
   if(std::abs(vx)<16)wheelAngle=std::fmod(wheelAngle+60*dt,360.f);
  }
  void step(float dt,float axis,bool jump,bool held){
@@ -130,6 +134,12 @@ struct ReferenceMotion {
   controlLock=std::max(0.f,controlLock-dt);turnTime=std::max(0.f,turnTime-dt);
   launchLock=std::max(0.f,launchLock-dt);springCooldown=std::max(0.f,springCooldown-dt);
   for(float& pulse:springPulse)pulse=std::max(0.f,pulse-dt);
+  crouch=crouchHeld||pathId>0;
+  for(int id=1;id<4;++id){const auto& pts=path(id);
+   for(auto entry:{pts.front(),pts.back()})if(std::abs(x-entry.x)<75&&std::abs(feet-entry.y)<24)crouch=true;
+  }
+  if(jump)jumpBuffer=.12f;else jumpBuffer=std::max(0.f,jumpBuffer-dt);
+  coyote=grounded?.09f:std::max(0.f,coyote-dt);
   animateBridges(dt);
   if(rampId>=0){moveRamp(dt,axis,jump);return;}
   if(pathId>=0){
@@ -143,13 +153,13 @@ struct ReferenceMotion {
    return;
   }
   boost=std::max(0.f,boost-dt);if(std::abs(axis)<.16f)axis=0;
-  if(jump&&grounded&&damageTime==0){grounded=false;vy=-420;jumped=true;manualJump=true;}
+  if(jumpBuffer>0&&(grounded||coyote>0)&&damageTime==0&&launchLock==0){grounded=false;vy=-420;jumped=true;manualJump=true;jumpBuffer=coyote=0;}
   float oldX=x,oldY=feet;float beforeVy=vy;
   bool braking=grounded&&damageTime==0&&controlLock==0&&std::abs(vx)>40&&(axis*vx<0||axis==0);
   brakeTime=braking?brakeTime+dt:0;
   if(grounded){
    if(axis*vx<0&&controlLock==0)boost=0;
-   if(axis&&controlLock==0)vx=approach(vx,axis*(boost>0?boostSpeed:normalSpeed),(axis*vx<0?1400.f:900.f)*dt);
+   if(axis&&controlLock==0)vx=approach(vx,axis*(boost>0?boostSpeed:normalSpeed),(axis*vx<0?950.f:boost>0?900.f:440.f)*dt);
    else if(controlLock==0)vx=approach(vx,0,330.f*dt);
   }else if(controlLock==0){
    // Air input steers; it cannot reapply the ground boost's engine acceleration.
@@ -158,6 +168,15 @@ struct ReferenceMotion {
    if(axis&&(axis*vx<normalSpeed))vx+=axis*airAcceleration*dt;
   }
   x=std::clamp(x+vx*dt,24.f,world-30);
+  // Capture the S opening before a sampled floor edge can stop horizontal motion.
+  // Only a low body at the actual opening is admitted; the loop keeps its stricter gate.
+  if(pathCooldown==0&&std::abs(vx)>20&&crouch){for(int id=1;id<4;++id){
+   int dir=vx<0?-1:1;const auto& pts=path(id);auto e=dir>0?pts.front():pts.back();
+   bool crossed=dir>0?oldX<=e.x&&x>=e.x:oldX>=e.x&&x<=e.x;
+   if(crossed&&std::abs(oldY-e.y)<=16&&(grounded||vy>=0)&&bodyHeight()<=24){
+    pathId=id;pathDirection=dir;pathSegment=0;pathOffset=0;x=e.x;feet=e.y;grounded=false;facing=dir;manualJump=false;jumpBuffer=coyote=0;return;
+   }
+  }}
   if(grounded){
    float y=support(x,oldY,38);
    // A continuous slope may rise more per substep during boost.
@@ -202,21 +221,21 @@ struct ReferenceMotion {
    float sx=springs[si],cap=springCap(si);
    if(std::max(oldX,x)<sx-16||std::min(oldX,x)>sx+16)continue;
    if((oldY<=cap+3&&feet>=cap)||(grounded&&std::abs(feet-cap)<21)){
-    feet=cap;grounded=false;vy=-620;manualJump=false;sprang=true;springPulse[si]=.24f;springCooldown=.32f;launchLock=.08f;break;
+    feet=cap;grounded=false;jumpBuffer=coyote=0;vy=-620;manualJump=false;sprang=true;springPulse[si]=.24f;springCooldown=.32f;launchLock=.08f;break;
    }
   }
-  if(springCooldown==0&&vx>0&&oldX+9<=sideSpringX&&x+9>=sideSpringX&&feet>sideSpringY-30&&feet-35<sideSpringY){
+  if(springCooldown==0&&vx>0&&oldX+9<=sideSpringX&&x+9>=sideSpringX&&feet>sideSpringY-30&&feet-bodyHeight()<sideSpringY){
    x=sideSpringX-9;vx=-std::max(500.f,std::abs(vx)*.75f);face(-1);controlLock=.40f;springCooldown=.55f;sprang=true;boost=0;
   }
   // External loop sides are walls, not magnetic triggers. Recoil preserves gravity.
   for(auto wall:{Rock{5384,512,32,156},Rock{5584,512,40,156}}){
-   if(feet<=wall.y||feet-35>=wall.y+wall.h)continue;
+   if(feet<=wall.y||feet-bodyHeight()>=wall.y+wall.h)continue;
    if(oldX+9<=wall.x&&x+9>=wall.x){x=wall.x-9;vx=-240;controlLock=.25f;boost=0;grounded=false;manualJump=false;}
    else if(oldX-9>=wall.x+wall.w&&x-9<=wall.x+wall.w){x=wall.x+wall.w+9;vx=240;controlLock=.25f;boost=0;grounded=false;manualJump=false;}
   }
   // Visible rock colliders seal the unsafe lower loop corridor, in both directions.
   for(auto rock:rocks){
-   if(feet<rock.y||feet-38>rock.y+rock.h)continue;
+   if(feet<rock.y||feet-bodyHeight()>rock.y+rock.h)continue;
    if(x+9>rock.x&&x-9<rock.x+rock.w){
     if(oldY<=rock.y&&vy>=0){feet=rock.y;vy=0;grounded=true;}
     else if(oldX<rock.x){x=rock.x-9;vx=0;}
@@ -233,13 +252,14 @@ struct ReferenceMotion {
    }
   }
   if(grounded&&x>checkpointX+700){checkpointX=x;checkpointY=feet;}
-  if(x>10030&&grounded){done=true;vx=0;fast=false;}
+  if(x>10030&&grounded&&coins>=requiredCoins){done=true;vx=0;fast=false;}
  }
  int frame(float axis)const{
   (void)axis;if(damageTime>0)return 5; // 06_freando_02: recoil keeps facing the impact.
+  if(crouch)return 14;
   if(turnTime>0){int phase=std::min(3,int((.24f-turnTime)/.06f));return turnFrom>0?10+phase:13-phase;}
   if(brakeTime>0)return brakeTime<.08f?4:5;
-  if(std::abs(vx)<16&&rampId<0&&pathId<0)return 1;
-  return fast?3:9;
+  if(std::abs(vx)<16&&rampId<0&&pathId<0)return int(clock/.48f)%2;
+  return fast?2+int(clock*8)%2:6+int(walkPhase)%4;
  }
 };

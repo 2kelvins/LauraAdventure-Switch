@@ -566,7 +566,10 @@ int main(int,char**){
      if(down&HidNpadButton_A)startHover();
      else if(down&HidNpadButton_B){goTitle();continue;}
     }else{
-     hoverScene.update(dt,axis,(down&HidNpadButton_B)!=0,(held&HidNpadButton_B)!=0);
+     hoverScene.update(dt,axis,(down&HidNpadButton_B)!=0,(held&HidNpadButton_B)!=0,
+                       (held&HidNpadButton_Down)!=0||padGetStickPos(&pad,0).y<-16000);
+     if(hoverScene.enemies.hit)play(audio,mix,hover_hurt,hover_hurt_count,.7f);
+     if(hoverScene.collectibles.collected)play(audio,mix,hover_coin,hover_coin_count,.5f);
      if(hoverScene.enemies.scream)play(audio,mix,hover_yelp,hover_yelp_count,.7f);
      if(hoverScene.enemies.pop)play(audio,mix,hover_pop,hover_pop_count,.7f);
      if(hoverScene.board.jumped||hoverScene.board.sprang)play(audio,mix,laura_jump,laura_jump_count,.65f);
@@ -766,6 +769,7 @@ int main(int,char**){
  if(referenceCrab)SDL_DestroyTexture(referenceCrab);
  if(hoverLoopTexture)SDL_DestroyTexture(hoverLoopTexture);
  for(auto* texture:hoverWheels)if(texture)SDL_DestroyTexture(texture);
+ for(auto* texture:referenceBees)if(texture)SDL_DestroyTexture(texture);
  for(auto* texture:hoverTextures)if(texture)SDL_DestroyTexture(texture);
  SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 0;
 }

@@ -15,7 +15,7 @@ int main(){for(float dt:{1.f/30,1.f/60,1.f/120}){
   for(int i=0;i<int(1/dt);++i){b.tick(dt,-direction,false);int f=b.frame(-direction);braked|=f==4||f==5;if(f>=10){turnFrames.insert(f);assert(!b.spriteFlip(f));}}
   assert(braked&&turnFrames.size()==4&&b.facing==-direction&&b.vx*direction<0);
   for(int i=0;i<int(2/dt);++i)b.tick(dt,0,false);
-  assert(b.vx==0&&b.frame(0)==1);float wheels=b.wheelAngle;b.tick(dt,0,false);assert(b.frame(0)==1&&b.wheelAngle!=wheels);
+  assert(b.vx==0&&b.frame(0)<=1);float wheels=b.wheelAngle;b.tick(dt,0,false);assert(b.frame(0)<=1&&b.wheelAngle!=wheels);
  }
  // A spring belongs to one floor, not every surface at the same map X.
  ReferenceMotion upper;upper.x=3504;upper.feet=upper.support(3504,672,12);upper.tick(dt,0,false);assert(!upper.sprang&&upper.grounded);

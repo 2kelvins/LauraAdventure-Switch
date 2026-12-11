@@ -1,4 +1,4 @@
-"""Embed the 14 original hoverboard poses and align their wheel contact points."""
+"""Embed the 14 original and one supplied crouching hoverboard poses and align their wheel contact points."""
 from itertools import groupby
 from pathlib import Path
 from zipfile import ZipFile
@@ -6,12 +6,13 @@ from png_pixels import decode
 
 lines = ['#pragma once']
 pivots = []
-hubs = [(105,185),(105,185),(85,185),(66,185),(137,185),(142,184),(90,185),(77,185),(75,185),(75,185),(92,181),(56,182),(106,181),(94,181)]
+hubs = [(105,185),(105,185),(85,185),(66,185),(137,185),(142,184),(90,185),(77,185),(75,185),(75,185),(92,181),(56,182),(106,181),(94,181),(83,185)]
 with ZipFile('assets/hoverboard.zip') as archive:
     names = sorted(n for n in archive.namelist() if n.endswith('.png'))
     assert [n[:2] for n in names] == [f'{i:02}' for i in range(1, 15)]
+    names.append("15_abaixada.png")
     for i, name in enumerate(names):
-        width, height, pixels = decode(archive.read(name))
+        width, height, pixels = decode(archive.read(name) if i<14 else Path("assets/hoverboard_crouch.png").read_bytes())
         assert (width, height) == (190, 200)
         bottom = max(j // width for j, p in enumerate(pixels) if p[3] > 127) + 1
         wheels = [j % width for j in range((bottom - 19) * width, bottom * width)
@@ -30,8 +31,8 @@ with ZipFile('assets/hoverboard.zip') as archive:
         lines.append('static const TerrainAsset hoverAsset%d={%d,%d,hoverRuns%d,int(sizeof(hoverRuns%d)/sizeof(TerrainRun))};'
                      % (i, width, height, i, i))
 lines.append('static const TerrainAsset* const hoverAssets[]={%s};'
-             % ','.join(f'&hoverAsset{i}' for i in range(14)))
+             % ','.join(f'&hoverAsset{i}' for i in range(15)))
 lines.append('static constexpr int hoverPivot[][2]={%s};' % ','.join(pivots))
-lines.append('static const TerrainAsset* const hoverWheelAssets[]={%s};' % ','.join(f'&wheelAsset{i}' for i in range(14)))
+lines.append('static const TerrainAsset* const hoverWheelAssets[]={%s};' % ','.join(f'&wheelAsset{i}' for i in range(15)))
 lines.append('static constexpr int hoverHub[][2]={%s};' % ','.join('{%d,%d}' % h for h in hubs))
 Path('source/hoverboard_generated.h').write_text('\n'.join(lines) + '\n')

@@ -2,11 +2,11 @@
 #include "hoverboard_motion.h"
 #include "hoverboard_generated.h"
 #include "hoverboard_trail.h"
-static SDL_Texture* hoverTextures[14]{};
-static SDL_Texture* hoverWheels[14]{};
+static SDL_Texture* hoverTextures[15]{};
+static SDL_Texture* hoverWheels[15]{};
 static SDL_Texture* hoverLoopTexture=nullptr;
 static bool initHoverTextures(SDL_Renderer* r){
- for(int i=0;i<14;++i){
+ for(int i=0;i<15;++i){
   if(!hoverTextures[i])hoverTextures[i]=loadPixelTexture(r,*hoverAssets[i],SDL_BLENDMODE_BLEND);
   if(!hoverWheels[i])hoverWheels[i]=loadPixelTexture(r,*hoverWheelAssets[i],SDL_BLENDMODE_BLEND);
   if(!hoverTextures[i]||!hoverWheels[i])return false;

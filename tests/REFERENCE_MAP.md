@@ -1,59 +1,67 @@
-# Stage 4 — v1.8.4
+# Stage 4 — v1.8.5
 
-Base: desenvolvimento 744bd25a2aed9ca9d7f584bfb87299d234902bf0 (v1.8.3/build104).
-Only the hoverboard stage changes. User authorizes commits without a separate
-approval step. Main and the other stages are unchanged.
+Base: desenvolvimento fad557bd203c1e02287f33735aeff27652269f30 (v1.8.4/build105).
+Only the hoverboard stage and its asset/audio/build integration change.
+The map, other stages and main branch are unchanged.
 
-## Air and animation
+## Controls and poses
 
-Ground boost remains 1250 native map units/s. Gravity is now 900 (was 715);
-manual jump descent uses 1200. Manual jump impulse stays -420, release cap -180.
-Air steering is 340 units/s² and never accelerates toward ground boost speed.
-Launch velocity above 800 eases toward 800 at 450 units/s²; no instant speed cut.
-Ramp tangent launch, manual B height, spring impulses and loop paths remain.
-Sonic 1 disassembly's separate air steering and jump-only release handling were
-studied as reference; these are original hoverboard tuning values, not a port.
-Reference: https://github.com/sonicretro/s1disasm/blob/AS/_incObj/01%20Sonic.asm
+Normal maximum speed is 285 (was 375); acceleration 440 (was 900), reaching
+cruise in about 0.65 seconds. Reverse braking uses 950. Boost stays 1250 with
+the four existing pads. Gravity 900, manual descent 1200, manual jump -420,
+release cap -180 and the existing spring/ramp impulses are preserved.
+A 0.12-second input buffer and 0.09-second ledge grace ease manual jumping;
+launch locks prevent that grace or B release from replacing a spring/ramp arc.
+Air steering remains 340, excess launch speed eases toward 800 at 450/s².
 
-Idle selects original 02_parado_02, wheels only. Braking uses frames 05/06;
-ordinary direction reversals use all four 11–14 turn frames (reverse order when
-turning back). Turn images already encode direction and are not mirrored again.
-Damage continues to use brake pose, brief red flash and knockback input lock.
+Idle alternates original poses 01/02 every 0.48 seconds with aligned wheel
+contact. Normal movement cycles 07–10 by actual distance travelled; fast motion
+cycles 03/04. Brake 05/06 and unmirrored bidirectional turn 11–14 remain.
+The supplied crouching PNG is pose 15, normalized onto the same 190x200 canvas
+without replacing any original sprites. Down/left stick down crouches manually.
+S openings and their guided passage crouch automatically. Body height reduces
+from 35 to 24 native units. Entry is captured at track height before sampled
+floor edges can stop movement; it does not admit a high jump through a wall.
+All three S paths preserve both directions and existing exits. The upper S's
+right exit has no same-height continuation in the existing map; reverse entry
+is tested airborne through that opening, not on an invented platform.
 
-## Boosts and springs
+## Objective and enemies
 
-Four ground pads at x1460, 5100, 7030 and 9260 replace the previous nine.
-Floor springs at x820, 3504, 3628 and 3968 follow GHZ Act 1 object positions.
-See assets/reference/ghz1-spring-reference.json for original coordinates and
-pinned object blob SHA. They are anchored to our existing collision floors;
-the original y808 spring cannot sit at its original height in this adaptation.
-A custom support spring at x4820 remains necessary to reach the loop track from
-the lower route with the shorter jump. The custom side spring at x3824 remains.
-Floor springs now occupy one explicit layer each, not every floor at that X.
-Yellow caps, dark outlines, visible coils and launch compression/rebound make
-them easier to distinguish. Their resting cap is the collision surface.
+Collect at least 10 gold coins and reach the flag. Rows follow safe floor layers;
+arcs mark jump opportunities. Collection uses swept body contact at boost speed,
+is one-shot, and displays sparkle and an original synthesized chime. The HUD
+shows the count and the finish asks for 10 if short. Damage does not subtract
+coins. Restart resets them.
 
-The map, soil fill, grassy slope continuity, rocks sealing the unsafe underpass,
-bridges, camera, pink trail and eleven crabs are preserved.
+The eleven crabs remain. Four bees patrol bounded areas above explicit floor
+layers; three wing poses animate independently of their fixed body/pivot.
+Stomp defeats and bounces, unboosted side contact causes brake-pose recoil and
+brief red flash, boost throws without slowing the rider. Throws alternate depth.
+All enemies share damage immunity. The new hurt sound is an original synthesized
+arcade chirp, with no Sonic recording or melody. Existing pop/yelp stay intact.
 
-## Native validation
+## Validation
 
+Run from the repository root:
+
+```sh
+for name in reference_contacts reference_motion reference_air_poses reference_objective; do
+  g++ -std=c++17 -O2 -Wall -Wextra tests/$name.cpp -o /tmp/$name || exit 1
+  /tmp/$name || exit 1
+done
 ```
-g++ -std=c++17 -O2 -Wall -Wextra tests/reference_contacts.cpp -o /tmp/contacts
-/tmp/contacts
-g++ -std=c++17 -O2 -Wall -Wextra tests/reference_motion.cpp -o /tmp/route
-/tmp/route
-g++ -std=c++17 -O2 -Wall -Wextra tests/reference_air_poses.cpp -o /tmp/air-poses
-/tmp/air-poses
-```
 
-At 30/60/120 FPS: full route completes with all enemies and no recovery resets;
-slopes, ramp launch/rollback/landing, real steps, all five floor springs from
-above, lateral spring, loop opening/wall/reverse contact, underpass barrier,
-variable jump, damage, braking/turn/idle selection and spring layers pass.
-A same-height boost jump probe measures 921–942 units vs 1469–1500 before
-(about 37% shorter); held jump height 98 vs 123.4 (about 20% lower). Tap height
-is about 44. Endpoints are sampled at frame boundaries, hence the small range.
-The full route test jumps visible enemies when there is no active boost.
-Native SDL rendering visually checked upright idle, turning, braking and spring.
-No physical Nintendo Switch test was performed by the agent.
+All probes run at 30/60/120 FPS. Contacts cover slopes, ramp rollback/launch/
+landing, tall steps, every floor spring from above, lateral spring, loop opening/
+early wall impact/reverse, underpass rock, variable jump and crab interactions.
+Air probes retain the 921–942-unit boosted jump and about 98-unit held height;
+tapped height remains about 44. New probes cover progressive acceleration,
+both idle frames, reduced crouch body, S entry/exit in both directions,
+one-shot swept coins, finish at 0/9/10/15 coins, flying patrol bounds and all
+three bee interactions, jump buffering/grace and external impulse protection.
+The scripted full route collects 40–51 coins and completes without recovery
+resets at all three rates. The input policy is evaluated each display frame,
+so timings and chosen jumps vary; this is not an identical-input replay.
+Native SDL rendering checks crouch alignment, wing animation, coins and finish.
+Physical Switch play-testing remains for the user; native/CI is not console QA.
