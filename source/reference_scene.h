@@ -166,8 +166,8 @@ struct ReferenceScene {
   fill(r,20,18,590,86,65,55,91);referenceLabel(r,"FASE 4 - VENTO A FAVOR",35,30,3,255,235,215,0);referenceLabel(r,"B: PULAR   BAIXO: AGACHAR",35,72,2,255,220,160,0);
   fill(r,800,28,400,9,65,55,91);fill(r,800,28,400*std::min(1.f,board.x/ReferenceMotion::world),9,245,135,200);
   fill(r,790,45,420,42,65,55,91);
-  char coinText[48];std::snprintf(coinText,sizeof(coinText),"MOEDAS: %d / 10",board.coins);referenceLabel(r,coinText,820,53,3,255,230,120,0);
-  if(board.x>9860&&!board.done&&board.coins<10)referenceLabel(r,"PEGUE 10 MOEDAS PARA CONCLUIR",220,150,3,85,50,110,0);
+  char coinText[48];std::snprintf(coinText,sizeof(coinText),"MOEDAS: %d / %d",board.coins,ReferenceMotion::requiredCoins);referenceLabel(r,coinText,820,53,3,255,230,120,0);
+  if(board.x>9860&&!board.done&&board.coins<ReferenceMotion::requiredCoins){char goal[64];std::snprintf(goal,sizeof(goal),"PEGUE %d MOEDAS PARA CONCLUIR",ReferenceMotion::requiredCoins);referenceLabel(r,goal,220,150,3,85,50,110,0);}
   if(board.recovery>0)referenceLabel(r,"RETORNO AO ULTIMO PONTO",390,140,3,85,50,110,0);
   if(board.done){fill(r,270,220,740,220,65,55,91);referenceLabel(r,"PARABENS!",470,250,5,255,220,130,0);referenceLabel(r,"PERCURSO CONCLUIDO",390,315,3,255,255,255,0);referenceLabel(r,"A: REINICIAR   B: MENU",370,380,3,255,220,220,0);}
  }

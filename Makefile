@@ -14,6 +14,7 @@ CXX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-g++
 ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
 GAME_VERSION := $(strip $(shell cat VERSION))
+NRO := $(TARGET)-v$(GAME_VERSION).nro
 
 CXXFLAGS := -DLAURA_VERSION='"$(GAME_VERSION)"' -O2 -g -Wall -std=gnu++17 \
              -fno-rtti -fno-exceptions $(ARCH) \
@@ -30,7 +31,7 @@ LIBS := -lSDL2 -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lnx
 
 .PHONY: all clean
 
-all: $(TARGET).nro
+all: $(NRO)
 
 source/pause_assets_generated.h: Laura_Adventure_Assets_v2.zip tools/generate_pause_assets.py
 	python3 tools/generate_pause_assets.py
@@ -80,9 +81,9 @@ main.o: source/dev_stage_menu.h source/reference_collectibles.h source/reference
 $(TARGET).elf: main.o
 	$(CXX) $(LDFLAGS) $< $(LIBS) -o $@
 
-$(TARGET).nro: $(TARGET).elf
+$(NRO): $(TARGET).elf
 	elf2nro $< $@
 
 clean:
-	rm -f source/hover_sounds.h source/hover_sunrise.h source/reference_map_generated.h source/hoverboard_generated.h main.o $(TARGET).elf $(TARGET).nro source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/travel_generated.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h source/trike_generated.h source/sunny_cordeirinho.h source/jetski_generated.h
+	rm -f source/hover_sounds.h source/hover_sunrise.h source/reference_map_generated.h source/hoverboard_generated.h main.o $(TARGET).elf $(TARGET).nro $(TARGET)-v*.nro source/pause_assets_generated.h source/complete_assets_generated.h source/terrain_assets_generated.h source/travel_generated.h source/dance_generated.h source/marica_breeze.h source/dance_starlight.h source/trike_generated.h source/sunny_cordeirinho.h source/jetski_generated.h
 

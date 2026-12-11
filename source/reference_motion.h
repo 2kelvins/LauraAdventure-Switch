@@ -8,7 +8,7 @@ struct ReferenceMotion {
  struct Point{float x,y;};
  float x=80,feet=962,vx=0,vy=0,clock=0,boost=0,wheelAngle=0,rotation=0,recovery=0;
  float damageTime=0,brakeTime=0,jumpBuffer=0,coyote=0,walkPhase=0;
- int coins=0;static constexpr int requiredCoins=10;
+ int coins=0;static constexpr int requiredCoins=20;
  bool crouch=false,crouchHeld=false,finishing=false;int airPose=9;
  float bodyHeight()const{return crouch?24.f:35.f;}
  int turnFrom=1;
@@ -49,6 +49,8 @@ struct ReferenceMotion {
   }else if(rampDistance<=0&&rampSpeed<0){rampId=-1;grounded=true;controlLock=.35f;feet=support(x,feet,20);}
  }
  float checkpointX=80,checkpointY=962,pathOffset=0,pathCooldown=0;
+ int cooldownPath=-1;
+ bool canEnterPath(int id)const{return id!=cooldownPath||pathCooldown<=0;}
  int facing=1,pathId=-1,pathSegment=0,loopCount=0,curveCount=0;
  bool grounded=true,done=false,fast=false,boosted=false,jumped=false,sprang=false,padReady=true,springReady=true;
  static constexpr float pads[4]={1460,5100,7030,9260};
@@ -153,7 +155,7 @@ struct ReferenceMotion {
    while(travel>0&&pathSegment<int(p.size())-1){auto a=p[pathSegment],b=p[pathSegment+1];float dx=b.x-a.x,dy=b.y-a.y,len=std::hypot(dx,dy);float advance=std::min(travel,len-pathOffset);pathOffset+=advance;travel-=advance;float t=pathOffset/len;x=a.x+dx*t;feet=a.y+dy*t;rotation=std::atan2(dy,dx)*180/pi-(pathDirection<0?180:0);if(rotation<-180)rotation+=360;vx=dx/len*560;vy=dy/len*560;wheelAngle+=advance*19;
     if(pathOffset>=len-.001f){++pathSegment;pathOffset=0;}
    }
-   if(pathSegment>=int(p.size())-1){if(pathId==0)++loopCount;else ++curveCount;pathId=-1;pathCooldown=.4f;rotation=0;vx=650*pathDirection;vy=0;grounded=true;float y=nearFloor(x,feet,30);if(y>=0)feet=y;else grounded=false;}
+   if(pathSegment>=int(p.size())-1){if(pathId==0)++loopCount;else ++curveCount;cooldownPath=pathId;pathId=-1;pathCooldown=.4f;rotation=0;vx=650*pathDirection;vy=0;grounded=true;float y=nearFloor(x,feet,30);if(y>=0)feet=y;else grounded=false;}
    return;
   }
   boost=std::max(0.f,boost-dt);if(std::abs(axis)<.16f)axis=0;
@@ -174,7 +176,8 @@ struct ReferenceMotion {
   x=std::clamp(x+vx*dt,24.f,world-30);
   // Capture the S opening before a sampled floor edge can stop horizontal motion.
   // Only a low body at the actual opening is admitted; the loop keeps its stricter gate.
-  if(pathCooldown==0&&std::abs(vx)>20&&crouch){for(int id=1;id<4;++id){
+  if(std::abs(vx)>20&&crouch){for(int id=1;id<4;++id){
+   if(!canEnterPath(id))continue;
    int dir=vx<0?-1:1;const auto& pts=path(id);auto e=dir>0?pts.front():pts.back();
    bool crossed=dir>0?oldX<=e.x&&x>=e.x:oldX>=e.x&&x<=e.x;
    if(crossed&&std::abs(oldY-e.y)<=16&&(grounded||vy>=0)&&bodyHeight()<=24){
@@ -264,7 +267,7 @@ struct ReferenceMotion {
     else{x=oldX;vx=0;}
    }
   }
-  if(std::abs(vx)>20&&pathCooldown==0){for(int id=0;id<4;++id){int dir=vx<0?-1:1;const auto& pts=path(id);auto entry=dir>0?pts.front():pts.back();
+  if(std::abs(vx)>20){for(int id=0;id<4;++id){if(!canEnterPath(id))continue;int dir=vx<0?-1:1;const auto& pts=path(id);auto entry=dir>0?pts.front():pts.back();
     bool crossing=dir>0?oldX<=entry.x&&x>=entry.x:oldX>=entry.x&&x<=entry.x;
     // Valid opening is at track height; a high early jump is never pulled into the loop.
     if(crossing&&std::abs(feet-entry.y)<=8&&(grounded||vy>=0)){

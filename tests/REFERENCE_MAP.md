@@ -1,6 +1,6 @@
-# Stage 4 — v1.8.6
+# Stage 4 — v1.8.7
 
-Base: desenvolvimento dcff9c8b591b1d538164436a42e663373a658e01 (v1.8.5/build107).
+Base: desenvolvimento 78ca3fb29c2b9a9f353b480f506676e25e05f16d (v1.8.6/build108).
 The hoverboard stage and title-screen developer selection change.
 The map, other stages and main branch are unchanged.
 
@@ -28,12 +28,12 @@ is tested airborne through that opening, not on an invented platform.
 
 ## Objective and enemies
 
-Collect at least 10 gold coins and reach the flag. Rows follow safe floor layers;
+Collect at least 20 gold coins and reach the flag. Rows follow safe floor layers;
 arcs mark jump opportunities. Collection uses swept body contact at boost speed,
 is one-shot, and displays sparkle and an original synthesized chime. The HUD
-shows the count and the finish asks for 10 if short. Damage drops all held coins in a radial burst. They bounce, can be recovered
+shows the count and the finish asks for 20 if short. Damage drops all held coins in a radial burst. They bounce, can be recovered
 after 0.4 seconds, blink after 3.3 and expire after 4.5 seconds. Unrecovered
-coins become available at their original positions, keeping the ten-coin goal
+coins become available at their original positions, keeping the twenty-coin goal
 reachable. Restart resets them. The finish locks player input and camera and
 runs Laura beyond the right edge; the result appears only after she exits.
 
@@ -63,9 +63,9 @@ early wall impact/reverse, underpass rock, variable jump and crab interactions.
 Air probes retain the 921–942-unit boosted jump and about 98-unit held height;
 tapped height remains about 44. New probes cover progressive acceleration,
 both idle frames, reduced crouch body, S entry/exit in both directions,
-one-shot swept coins, finish at 0/9/10/15 coins, flying patrol bounds and all
+one-shot swept coins, finish at 0/10/19/20/25 coins, flying patrol bounds and all
 three bee interactions, jump buffering/grace and external impulse protection.
-The scripted full route retains at least ten coins and completes without recovery
+The scripted full route retains at least twenty coins and completes without recovery
 resets at all three rates. The input policy is evaluated each display frame,
 so timings and chosen jumps vary; this is not an identical-input replay.
 Native SDL rendering checks crouch alignment, wing animation, coins and finish.
@@ -91,3 +91,20 @@ Stage starts reuse the existing reset/music logic; the other stages' physics,
 assets and layouts remain untouched. Native menu tests cover all four choices
 and cancellation. Native SDL preview checks the actual rendering code. Physical
 Switch verification remains for the user.
+
+## v1.8.7 — consecutive S entry and versioned output
+
+Reproduced the second S failure by approaching the first at x6120 with boost:
+all three frame rates stopped at x6688/y891 with only one curve completed.
+The global 0.4-second exit cooldown outlasted the boosted run between entries.
+Cooldown now applies only to the path just exited. Both adjacent S paths pass
+on the first approach in both directions, normal and boosted, at 30/60/120 FPS;
+the original cooldown still prevents immediate recapture by the same path.
+
+The finish and both HUD messages derive their goal from requiredCoins=20.
+The full-route input policy now goes back for missed/restored coins if damage
+leaves it below the goal at the flag; no test grants coins to bypass the goal.
+
+Makefile produces LauraAdventure-v$(GAME_VERSION).nro. GitHub Actions verifies
+and uploads that exact versioned filename, so the file inside the ZIP carries
+the same version as the artifact. Clean removes stale versioned NRO outputs.
